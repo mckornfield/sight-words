@@ -26,8 +26,8 @@ header h1{margin:0;font-size:32px;line-height:1.05}
 #word{font-family:Andika,sans-serif;font-weight:700;font-size:clamp(64px,17vw,132px);line-height:1.05;margin:6px 0 4px;letter-spacing:.01em;transition:transform .25s}
 #word.pop{transform:scale(1.12)}#word.shake{animation:sh .4s}
 @keyframes sh{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
-.dots{display:flex;gap:8px;justify-content:center;margin:2px 0 10px}
-.dots i{width:18px;height:18px;border-radius:50%;background:var(--line);display:block}
+.dots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:2px 0 10px}
+.dots i{width:16px;height:16px;border-radius:50%;background:var(--line);display:block}
 .dots i.on{background:var(--acc);box-shadow:0 0 0 3px var(--main) inset}
 #say{display:inline-flex;align-items:center;gap:10px;background:var(--main);color:#fff;font-size:24px;min-height:72px;padding:0 30px;border-radius:40px;box-shadow:0 5px 0 #0003}
 #say.live{animation:pulse 1s infinite;background:var(--ok)}

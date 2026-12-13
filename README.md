@@ -8,7 +8,8 @@ A sight-word reading game for young readers. A big word appears, the child taps 
 
 - Three original themed worlds (Unicorn Meadow, Hero Squad, Pocket Critters) with procedurally drawn SVG stickers. One sticker for every 5 right answers.
 - Lenient checking: homophones count (to/two/too, I/eye…), and words of 5 or more letters allow one letter of difference.
-- Weighted practice: missed words come up more often, and words read right 3 times in a row come up less often.
+- Spaced repetition: a word read right comes back after 1 minute, 10 minutes, 1 day, 3 days, a week, then 3 weeks. A miss brings it back right away. Three right answers over time make it "Got it".
+- Rewards: a new friend takes 10 right words, then 2 more each time. A word she has got teaches the pet a trick.
 - Grown-ups panel: per-word stats, Dolch word lists (pre-primer, primer, first grade) plus custom words, settings, reset, and backup/restore as a JSON file.
 
 ## Requirements

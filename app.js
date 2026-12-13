@@ -20,13 +20,27 @@ function pool(){
   p=p.concat(st.custom.split(/[\s,]+/).filter(Boolean));
   return [...new Set(p)].length?[...new Set(p)]:LISTS.pre.w.split(" ");
 }
-function rec(w){return st.words[w]||(st.words[w]={word:w,right:0,wrong:0,streak:0,last:0})}
+function rec(w){return st.words[w]||(st.words[w]={word:w,right:0,wrong:0,streak:0,last:0,box:0,due:0})}
+/* Spaced repetition (Leitner boxes). Each word has box 0-6 and a due time. Right: up one box, and it comes back later
+   (1 min, 10 min, 1 day, 3 days, 1 week, 3 weeks). Wrong: back to box 0, due now. Box 3+ is "Got it".
+   Saves from before this have no box, so it is worked out from the old streak. */
+var GAPS=[0,6e4,6e5,864e5,2592e5,6048e5,18144e5];
+function bx(r){
+  if(r.box===undefined){r.box=r.streak>=3?3:Math.min(r.streak||0,2);r.due=r.last?r.last+GAPS[r.box]:0}
+  return r.box;
+}
 function pick(){
-  const p=pool().filter(w=>w!==last||pool().length<2);
-  const wt=p.map(w=>{const r=st.words[w];if(!r)return 1.6;if(r.streak>=3)return .3;return 1+r.wrong*1.5-r.streak*.3});
-  let t=wt.reduce((a,b)=>a+Math.max(b,.2),0)*Math.random();
-  for(let i=0;i<p.length;i++){t-=Math.max(wt[i],.2);if(t<=0)return p[i]}
-  return p[0];
+  const now=Date.now(),all=pool(),p=all.filter(w=>w!==last||all.length<2);
+  const due=p.filter(w=>{const r=st.words[w];return !r||(bx(r),r.due<=now)});
+  if(!due.length){ // nothing is due yet: take the one that is due soonest
+    return p.slice().sort((a,b)=>st.words[a].due-st.words[b].due)[0];
+  }
+  const wt=due.map(w=>{const r=st.words[w];if(!r)return 1.6;
+    const late=Math.min(2,(now-r.due)/864e5); // longer overdue = more likely
+    return 1+r.wrong*.4+(r.box===0?1:0)+late});
+  let t=wt.reduce((a,b)=>a+b,0)*Math.random();
+  for(let i=0;i<due.length;i++){t-=wt[i];if(t<=0)return due[i]}
+  return due[0];
 }
 // Missed words come back after a few other words (this session only; long-term weighting is in pick()).
 var redo=[];
@@ -64,16 +78,18 @@ function score(ok){
   if(judged)return;judged=true;
   const r=rec(cur);r.last=Date.now();redo=redo.filter(x=>x.w!==cur);
   let learned=false;
-  if(ok){r.right++;r.streak++;st.streak5++;learned=r.streak>=3&&unlockTrick(cur)}else{r.wrong++;r.streak=0;redo.push({w:cur,n:3})}
+  bx(r);
+  if(ok){r.right++;r.streak++;st.streak5++;r.box=Math.min(r.box+1,GAPS.length-1);r.due=Date.now()+GAPS[r.box];learned=r.box>=3&&unlockTrick(cur)}
+  else{r.wrong++;r.streak=0;r.box=0;r.due=Date.now();redo.push({w:cur,n:3})}
   saveWord(cur);
   const el=$("#word");
   if(ok){
     el.classList.add("pop");$("#fb").textContent=pickOne(["Awesome!","You got it!","Super reader!","Yes!","Amazing!","Way to go!"]);
     $("#fb").style.color="var(--ok)";ding(true);burst(40);petCheer();
-    if(learned){const w0=cur;$("#fb").textContent="New pet trick: “"+w0+"”!";if(st.streak5>=5)pendingTrick=w0;else setTimeout(()=>doTrick(w0),1000)}
+    if(learned){const w0=cur;$("#fb").textContent="New pet trick: “"+w0+"”!";if(st.streak5>=need())pendingTrick=w0;else setTimeout(()=>doTrick(w0),1000)}
     $("#jlab").textContent="Counted right. Tap ✗ if it was really a miss.";
     dots();
-    if(st.streak5>=5){st.streak5=0;setTimeout(prize,900)}else adv=setTimeout(next,1600);
+    if(st.streak5>=need()){st.streak5=0;setTimeout(prize,900)}else adv=setTimeout(next,1600);
   }else{
     el.classList.add("shake");$("#fb").textContent="Nice try! This word is “"+cur+"”.";
     $("#fb").style.color="var(--no)";ding(false);
@@ -248,7 +264,9 @@ function sticker(world,i){
 var sname=(w,i)=>NAMES[w][i%12]+(i>=12?" "+(Math.floor(i/12)+1):"");
 
 /* ---------- render ---------- */
-function dots(){$("#dots").innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<st.streak5?"on":""}"></i>`).join("")}
+/* Each new friend takes a bit more: 10 right answers for the first, then 2 more each time (up to 24). */
+function need(){return Math.min(24,10+2*st.stickers.length)}
+function dots(){$("#dots").innerHTML=Array.apply(null,Array(need())).map(function(_,i){return i}).map(i=>`<i class="${i<st.streak5?"on":""}"></i>`).join("")}
 function book(){
   const mine=st.stickers.filter(s=>s.w===st.world),pp=petSticker();
   const slots=Math.max(6,mine.length+1);
@@ -256,7 +274,7 @@ function book(){
     const s=mine[i];
     return s?`<button class="st${pp&&pp.w===s.w&&pp.i===s.i?" pet":""}" data-w="${s.w}" data-i="${s.i}" aria-label="Make ${sname(s.w,s.i)} my pet">${sticker(s.w,s.i)}<div>${pp&&pp.w===s.w&&pp.i===s.i?"★ My pet":sname(s.w,s.i)}</div></button>`:`<div class="st lock">${sticker(st.world,i).replace(/fill="#[0-9a-f]{3,6}"/gi,'fill="currentColor"')}<div>???</div></div>`;
   }).join("");
-  $("#booknote").textContent=`${st.stickers.length} friend${st.stickers.length==1?"":"s"} found. ${5-st.streak5} more right word${5-st.streak5==1?"":"s"} to find the next one!`+(st.stickers.length?" Tap a friend to make it your pet.":"");
+  $("#booknote").textContent=`${st.stickers.length} friend${st.stickers.length==1?"":"s"} found. ${need()-st.streak5} more right word${need()-st.streak5==1?"":"s"} to find the next one!`+(st.stickers.length?" Tap a friend to make it your pet.":"");
 }
 
 /* ---------- pet: a sticker that hops around under the card ---------- */
@@ -297,11 +315,11 @@ var tricking=false,trickT=null,endT=null,pendingTrick=null;
 function unlockTrick(w){if(st.tricks.indexOf(w)>=0)return false;st.tricks.push(w);renderTricks();return true}
 function seedTricks(){ // words already at "Got it" in an older save count too
   if(!Array.isArray(st.tricks))st.tricks=[];
-  Object.keys(st.words).forEach(w=>{if(st.words[w].streak>=3&&st.tricks.indexOf(w)<0)st.tricks.push(w)});
+  Object.keys(st.words).forEach(w=>{if(bx(st.words[w])>=3&&st.tricks.indexOf(w)<0)st.tricks.push(w)});
 }
 function renderTricks(){
   $("#tricksec").hidden=!st.tricks.length;
-  $("#tricknote").textContent=st.tricks.length+" trick"+(st.tricks.length==1?"":"s")+" learned. Tap a word to see your pet do it! Read a word right 3 times in a row to teach a new one.";
+  $("#tricknote").textContent=st.tricks.length+" trick"+(st.tricks.length==1?"":"s")+" learned. Tap a word to see your pet do it! Read a word right 3 times, on different visits, to teach a new one.";
   $("#tricks").innerHTML=st.tricks.map((w,k)=>`<button class="chip" data-k="${k}">${esc(w)}</button>`).join("");
 }
 function spark(e){const el=$("#pet"),s=document.createElement("span");s.className="fl";s.textContent=e;s.style.left=(8+Math.random()*60)+"px";el.appendChild(s);setTimeout(()=>s.remove(),1300)}
@@ -342,8 +360,8 @@ function setWorld(w){
 function ago(t){if(!t)return "never";const m=(Date.now()-t)/6e4;if(m<60)return Math.max(1,Math.round(m))+" min ago";if(m<1440)return Math.round(m/60)+" hr ago";return Math.round(m/1440)+" days ago"}
 function renderParent(){
   if($("#parent").hidden)return;
-  const p=pool(),rows=p.map(w=>{const r=st.words[w]||{word:w,right:0,wrong:0,streak:0,last:0};const n=r.right+r.wrong;
-    const status=!n?"New":r.streak>=3?"Got it":r.wrong>r.right?"Tricky":"Learning";
+  const p=pool(),rows=p.map(w=>{const r=st.words[w]||{word:w,right:0,wrong:0,streak:0,last:0,box:0,due:0};const n=r.right+r.wrong;
+    const status=!n?"New":bx(r)>=3?"Got it":r.wrong>r.right?"Tricky":"Learning";
     return {...r,word:w,n,pct:n?r.right/n:-1,status}});
   const tot=rows.reduce((a,r)=>[a[0]+r.right,a[1]+r.wrong],[0,0]);
   const today=rows.filter(r=>Date.now()-r.last<864e5).length;

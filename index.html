@@ -21,23 +21,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body data-world="unicorn">
+<body data-world="critter">
 
 <style>
 header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--main);color:#fff}
 header h1{margin:0;font-size:32px;line-height:1.05}
 .worlds{display:flex;gap:6px;flex-wrap:wrap}
-.worlds button{background:#ffffff2e;color:#fff;box-shadow:none;padding:0 14px}
-.worlds button[aria-pressed=true]{background:#fff;color:var(--main)}
 #grown{background:#0000002a;color:#fff;box-shadow:none}
 </style>
 <header>
   <h1>Word Quest</h1>
-  <div class="worlds" role="group" aria-label="Pick a world">
-    <button data-w="unicorn" aria-pressed="true">Unicorn Meadow</button>
-    <button data-w="hero" aria-pressed="false">Hero Squad</button>
-    <button data-w="critter" aria-pressed="false">Pocket Critters</button>
-  </div>
   <button id="grown">Grown-ups</button>
 </header>
 
@@ -117,6 +110,8 @@ input[type=checkbox]{width:20px;height:20px}
 textarea{width:100%;font:16px Andika,sans-serif;border-radius:12px;border:1px solid var(--line);padding:8px;background:var(--bg);color:var(--ink)}
 .note{font-size:14px;opacity:.75}
 #confirm{display:none;gap:8px;align-items:center;flex-wrap:wrap}
+.worlds{display:flex;gap:8px;flex-wrap:wrap}
+.worlds button[aria-pressed=true]{background:var(--main);color:#fff}
 </style>
 <section id="parent" hidden>
   <div class="wrap">
@@ -126,6 +121,16 @@ textarea{width:100%;font:16px Andika,sans-serif;border-radius:12px;border:1px so
       <table class="stack" id="tbl"><thead><tr><th data-s="word">Word</th><th data-s="right">Right</th><th data-s="wrong">Wrong</th><th data-s="pct">Score</th><th data-s="status">Status</th><th data-s="last">Last seen</th></tr></thead><tbody></tbody></table>
     </div>
     <p class="note">Tap a column to sort. "Tricky" = missed more than read right. "Got it" = right 3 times in a row (shows up less often). Saved in this browser.</p>
+
+    <fieldset>
+      <legend>World</legend>
+      <div class="worlds" role="group" aria-label="Pick a world">
+        <button data-w="critter" aria-pressed="true">Pocket Critters</button>
+        <button data-w="unicorn" aria-pressed="false">Unicorn Meadow</button>
+        <button data-w="hero" aria-pressed="false">Hero Squad</button>
+      </div>
+      <p class="note" style="margin:6px 0 0">Each world has its own stickers.</p>
+    </fieldset>
 
     <fieldset>
       <legend>Which words to practice</legend>
@@ -169,7 +174,7 @@ const LISTS={
 };
 const SAME=[["to","two","too","2"],["for","four","4","fore"],["one","won","1"],["see","sea","c"],["blue","blew"],["i","eye","aye","hi"],["here","hear"],["no","know"],["be","bee","b"],["red","read"],["you","u","ewe"],["ate","eight","8"],["there","their","they're"],["by","buy","bye"],["we","wee"],["new","knew"],["our","hour","are"],["are","r"],["so","sew","sow"],["would","wood"],["right","write"],["three","3"],["a","uh","ah","ay","eh","hey"],["why","y"],["oh","o"],["i","ai","high"],["in","inn"],["we","wii"],["you","yu","yo"]];
 const NAMES={unicorn:["Sparkle","Moonbeam","Clover","Twinkle","Pebble","Starla","Honeydew","Glimmer","Bluebell","Comet","Taffy","Willow"],hero:["Captain Zoom","Bolt Girl","Iron Owl","Night Kitty","Rocket Rex","Tidal Tess","Blaze","Captain Comet","Shadow Fox","Mega Mo","Pixel Pal","Thunder Jo"],critter:["Flambit","Splashtail","Leafkin","Zappy","Pebblet","Frostling","Bloomby","Gusto","Ember","Mossy","Sparkit","Puddlo"]};
-let st={words:{},world:"unicorn",lists:["pre"],custom:"",stickers:[],streak5:0,auto:true};
+let st={words:{},world:"critter",lists:["pre"],custom:"",stickers:[],streak5:0,auto:true};
 let adv=null,cur="",last="",judged=false,sortBy="trouble";
 
 /* ---------- storage ---------- */

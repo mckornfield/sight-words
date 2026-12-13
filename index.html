@@ -224,7 +224,7 @@ function score(ok){
     el.classList.add("shake");$("#fb").textContent="Nice try! This word is “"+cur+"”.";
     $("#fb").style.color="var(--no)";ding(false);
     $("#jlab").textContent="Counted as a miss. Tap ✓ if she really got it.";
-    if(st.auto)setTimeout(()=>{if(!listening)say()},500);
+    if(st.auto)setTimeout(()=>{if(!listening)say()},900); // give iOS time to release the mic
   }
   saveMeta();renderParent();
 }
@@ -314,9 +314,21 @@ function unlockAudio(){
 document.addEventListener("pointerdown",unlockAudio,{capture:true});
 
 /* ---------- voice ---------- */
-async function say(){
+function say(retry){
   stopListening(); // or the recognizer hears the app read the word and counts it
-  try{const u=new SpeechSynthesisUtterance(cur);u.rate=.8;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+  try{
+    const ss=speechSynthesis,w=cur;
+    if(ss.speaking||ss.pending)ss.cancel(); // iOS can drop speak() right after an unneeded cancel()
+    if(ss.paused)ss.resume();
+    const u=new SpeechSynthesisUtterance(w);u.lang="en-US";u.rate=.8;u.volume=1;
+    let started=false;
+    u.onstart=()=>{started=true;dbg("speak: start")};
+    u.onend=()=>dbg("speak: end");
+    u.onerror=e=>dbg("speak: error "+e.error);
+    ss.speak(u);dbg("speak: “"+w+"”");
+    // iOS sometimes swallows speech just after the mic turns off: try once more.
+    if(!retry)setTimeout(()=>{if(!started&&!listening&&cur===w){dbg("speak: didn't start, retrying");ss.cancel();say(true)}},1500);
+  }catch(e){dbg("speak failed: "+e.message)}
 }
 
 /* ---------- sounds + confetti ---------- */
@@ -406,7 +418,7 @@ function renderLists(){
 document.querySelectorAll(".worlds button").forEach(b=>b.onclick=()=>{setWorld(b.dataset.w);saveMeta()});
 $("#grown").onclick=()=>{const p=$("#parent");p.hidden=!p.hidden;renderLists();renderParent();if(!p.hidden)p.scrollIntoView({behavior:"smooth"})};
 $("#say").onclick=listen;
-$("#hear").onclick=say;
+$("#hear").onclick=()=>say();
 $("#skip").onclick=next;
 $("#yes").onclick=()=>judged?undo(true):score(true);
 $("#nope").onclick=()=>judged?undo(false):score(false);

@@ -26,16 +26,18 @@
       <pre id="dbg" hidden style="text-align:start;font-size:12px;max-height:160px;overflow:auto;white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:6px"></pre>
       <div class="row">
         <button id="say"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0h-2a5 5 0 0 1-10 0zM11 18h2v4h-2z"/></svg><span>Say it!</span></button>
-        <button id="hear"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg> Hear it</button>
-        <button id="skip">Next word</button>
+      </div>
+      <div class="row quiet">
+        <button id="hear"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg> Hear it</button>
+        <button id="skip">Skip</button>
       </div>
       <div class="judge">
         <span id="jlab">Grown-up: did she read it?</span>
         <div class="row" style="margin-top:6px"><button id="yes" aria-label="Read it right">✓</button><button id="nope" aria-label="Not yet">✗</button></div>
       </div>
     </div>
-    <div id="buddy" aria-hidden="true"></div>
   </div>
+  <div id="pet" hidden><i></i></div>
 </section>
 
 <section class="wrap">
@@ -86,7 +88,7 @@
   </div>
 </section>
 
-<div id="prize" role="dialog" aria-modal="true" aria-labelledby="pname"><div class="box"><p style="margin:0;font-size:18px">You found a new friend!</p><div id="pimg"></div><h2 id="pname"></h2><button id="pok" style="background:var(--main);color:#fff">Yay! Keep going</button></div></div>
+<div id="prize" role="dialog" aria-modal="true" aria-labelledby="pname"><div class="box"><p style="margin:0;font-size:18px">You found a new friend!</p><div id="pimg"></div><h2 id="pname"></h2><div class="row"><button id="ppet" style="background:var(--main);color:#fff">Make it my pet!</button><button id="pok">Keep going</button></div></div></div>
 <canvas id="fx"></canvas>
 
 <script src="app.js"></script>

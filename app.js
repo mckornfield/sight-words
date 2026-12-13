@@ -69,7 +69,7 @@ function score(ok){
   const el=$("#word");
   if(ok){
     el.classList.add("pop");$("#fb").textContent=pickOne(["Awesome!","You got it!","Super reader!","Yes!","Amazing!","Way to go!"]);
-    $("#fb").style.color="var(--ok)";ding(true);burst(40);
+    $("#fb").style.color="var(--ok)";ding(true);burst(40);petCheer();
     $("#jlab").textContent="Counted right. Tap ✗ if it was really a miss.";
     dots();
     if(st.streak5>=5){st.streak5=0;setTimeout(prize,900)}else adv=setTimeout(next,1600);
@@ -78,7 +78,7 @@ function score(ok){
     $("#fb").style.color="var(--no)";ding(false);
     $("#jlab").textContent="Counted as a miss. Tap ✓ if she really got it.";
     if(st.auto)setTimeout(()=>{if(!listening)say()},900); // give iOS time to release the mic
-    adv=setTimeout(next,st.auto?3800:2600); // move on; ✓ cancels this if she really got it
+    adv=setTimeout(next,st.auto?3200:2200); // move on; ✓ cancels this if she really got it
   }
   saveMeta();renderParent();
 }
@@ -230,18 +230,35 @@ const sname=(w,i)=>NAMES[w][i%12]+(i>=12?" "+(Math.floor(i/12)+1):"");
 /* ---------- render ---------- */
 function dots(){$("#dots").innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<st.streak5?"on":""}"></i>`).join("")}
 function book(){
-  const mine=st.stickers.filter(s=>s.w===st.world);
+  const mine=st.stickers.filter(s=>s.w===st.world),pp=petSticker();
   const slots=Math.max(6,mine.length+1);
   $("#book").innerHTML=Array.from({length:slots},(_,i)=>{
     const s=mine[i];
-    return s?`<div class="st">${sticker(s.w,s.i)}<div>${sname(s.w,s.i)}</div></div>`:`<div class="st lock">${sticker(st.world,i).replace(/fill="#[0-9a-f]{3,6}"/gi,'fill="currentColor"')}<div>???</div></div>`;
+    return s?`<button class="st${pp&&pp.w===s.w&&pp.i===s.i?" pet":""}" data-w="${s.w}" data-i="${s.i}" aria-label="Make ${sname(s.w,s.i)} my pet">${sticker(s.w,s.i)}<div>${pp&&pp.w===s.w&&pp.i===s.i?"★ My pet":sname(s.w,s.i)}</div></button>`:`<div class="st lock">${sticker(st.world,i).replace(/fill="#[0-9a-f]{3,6}"/gi,'fill="currentColor"')}<div>???</div></div>`;
   }).join("");
-  $("#booknote").textContent=`${st.stickers.length} friend${st.stickers.length==1?"":"s"} found. ${5-st.streak5} more right word${5-st.streak5==1?"":"s"} to find the next one!`;
-  $("#buddy").innerHTML=mine.length?sticker(st.world,mine[mine.length-1].i):sticker(st.world,0);
+  $("#booknote").textContent=`${st.stickers.length} friend${st.stickers.length==1?"":"s"} found. ${5-st.streak5} more right word${5-st.streak5==1?"":"s"} to find the next one!`+(st.stickers.length?" Tap a friend to make it your pet.":"");
 }
+
+/* ---------- pet: a sticker that hops around under the card ---------- */
+let petT=null,petX=0,lastPrize=null;
+function petSticker(){const p=st.pet;if(p&&NAMES[p.w]&&st.stickers.some(s=>s.w===p.w&&s.i===p.i))return p;return st.stickers[st.stickers.length-1]||null}
+function renderPet(){
+  const el=$("#pet"),p=petSticker();clearTimeout(petT);
+  $(".stage").classList.toggle("haspet",!!p);el.hidden=!p;
+  if(!p)return;
+  el.querySelector("i").innerHTML=sticker(p.w,p.i);el.title=sname(p.w,p.i);
+  petT=setTimeout(petHop,600);
+}
+function petHop(){
+  const el=$("#pet"),max=Math.max(0,el.parentElement.clientWidth-96),x=Math.round(Math.random()*max);
+  el.classList.toggle("flip",x<petX);petX=x;el.style.transform=`translateX(${x}px)`;el.classList.add("moving");
+  petT=setTimeout(()=>{el.classList.remove("moving");petT=setTimeout(petHop,1500+Math.random()*2500)},1350);
+}
+function petCheer(){const el=$("#pet");if(el.hidden)return;el.classList.remove("cheer");void el.offsetWidth;el.classList.add("cheer")}
+function setPet(w,i){st.pet={w,i};saveMeta();book();renderPet()}
 function prize(){
   const i=st.stickers.filter(s=>s.w===st.world).length;
-  st.stickers.push({w:st.world,i,t:Date.now()});saveMeta();
+  st.stickers.push({w:st.world,i,t:Date.now()});lastPrize={w:st.world,i};saveMeta();renderPet();
   $("#pimg").innerHTML=sticker(st.world,i);$("#pname").textContent=sname(st.world,i);
   $("#prize").style.display="grid";dots();book();burst(120);ding(true);
   setTimeout(()=>$("#pok").focus(),50);
@@ -272,13 +289,16 @@ function renderLists(){
 
 /* ---------- events ---------- */
 document.querySelectorAll(".worlds button").forEach(b=>b.onclick=()=>{setWorld(b.dataset.w);saveMeta()});
-$("#grown").onclick=()=>{const p=$("#parent");p.hidden=!p.hidden;renderLists();renderParent();if(!p.hidden)p.scrollIntoView({behavior:"smooth"})};
+$("#grown").onclick=()=>{const p=$("#parent");p.hidden=!p.hidden;document.body.classList.toggle("grown",!p.hidden);renderLists();renderParent();if(!p.hidden)p.scrollIntoView({behavior:"smooth"})};
 $("#say").onclick=()=>listen(true);
 $("#hear").onclick=()=>say();
 $("#skip").onclick=next;
 $("#yes").onclick=()=>judged?undo(true):score(true);
 $("#nope").onclick=()=>judged?undo(false):score(false);
 $("#pok").onclick=()=>{$("#prize").style.display="none";next()};
+$("#ppet").onclick=()=>{if(lastPrize)setPet(lastPrize.w,lastPrize.i);$("#prize").style.display="none";next();setTimeout(petCheer,700)};
+$("#book").onclick=e=>{const b=e.target.closest("button.st");if(b)setPet(b.dataset.w,+b.dataset.i)};
+$("#pet").onclick=petCheer;
 $("#saveList").onclick=()=>{st.lists=[...document.querySelectorAll("#lists input:checked")].map(i=>i.value);st.custom=$("#custom").value.trim();saveMeta();$("#listMsg").textContent=pool().length+" words in the mix.";next();renderParent()};
 $("#optAuto").onchange=e=>{st.auto=e.target.checked;saveMeta()};
 $("#optHands").onchange=e=>{st.handsFree=e.target.checked;saveMeta();if(!st.handsFree)clearTimeout(autoT)};
@@ -293,9 +313,9 @@ document.addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA"||e.targ
 
 /* ---------- boot ---------- */
 dbg("browser: "+navigator.userAgent+" | online="+navigator.onLine+" | homescreen="+!!navigator.standalone);
-setWorld(st.world);dots();next();
-$("#micNote").textContent=SR?"Mic is on: she taps Say it! and reads. You can always overrule with ✓ / ✗. On iPhone/iPad, Dictation must be on (Settings → General → Keyboard).":"This browser can't do speech checking (try Safari or Chrome). The ✓ / ✗ buttons work everywhere.";
-if(!SR)$("#say").style.opacity=".55";
+setWorld(st.world);dots();renderPet();next();
+$("#micNote").textContent=SR?"Mic is on: she taps Say it! and reads. While the Grown-ups panel is open, ✓ / ✗ buttons show on the card so you can overrule any call. On iPhone/iPad, Dictation must be on (Settings → General → Keyboard).":"This browser can't do speech checking (try Safari or Chrome). The ✓ / ✗ buttons work everywhere.";
+if(!SR){$("#say").style.opacity=".55";document.body.classList.add("nospeech")}
 $("#exp").onclick=()=>{const b=new Blob([JSON.stringify(st,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="word-quest-progress-"+new Date().toLocaleDateString("en-CA")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
-$("#imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.words)throw 0;st=Object.assign(st,d);saveLocal();setWorld(st.world);dots();renderLists();renderParent();next();$("#impMsg").textContent="Progress loaded."}catch(x){$("#impMsg").textContent="That file didn't look like Word Quest progress."}e.target.value=""};
+$("#imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.words)throw 0;st=Object.assign(st,d);saveLocal();setWorld(st.world);dots();renderPet();renderLists();renderParent();next();$("#impMsg").textContent="Progress loaded."}catch(x){$("#impMsg").textContent="That file didn't look like Word Quest progress."}e.target.value=""};
 }

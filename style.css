@@ -16,8 +16,7 @@ header h1{margin:0;font-size:32px;line-height:1.05}
 #grown{background:#0000002a;color:#fff;box-shadow:none}
 
 .stage{background:var(--scene);padding:20px 16px 28px;position:relative;overflow:hidden}
-.stage .in{max-width:900px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:16px;align-items:center}
-@media(max-width:620px){.stage .in{grid-template-columns:minmax(0,1fr)}#buddy{display:none}}
+.stage .in{max-width:620px;margin:0 auto}
 .card{background:var(--card);border-radius:28px;padding:22px 16px 18px;text-align:center;box-shadow:0 6px 0 var(--sup)}
 #word{font-family:Andika,sans-serif;font-weight:700;font-size:clamp(64px,17vw,132px);line-height:1.05;margin:6px 0 4px;letter-spacing:.01em;transition:transform .25s}
 #word.pop{transform:scale(1.12)}#word.shake{animation:sh .4s}
@@ -31,15 +30,26 @@ header h1{margin:0;font-size:32px;line-height:1.05}
 .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 #fb{min-height:30px;margin-top:10px;font-size:20px;font-family:Fredoka,sans-serif}
 #heard{font-size:15px;opacity:.75;min-height:22px}
-.judge{margin-top:12px;padding-top:10px;border-top:2px dashed var(--line);font-size:14px;opacity:.85}
+.quiet button{background:none;box-shadow:none;font-size:15px;min-height:40px;padding:0 12px;opacity:.7;display:inline-flex;align-items:center;gap:6px}
+.judge{display:none;margin-top:12px;padding-top:10px;border-top:2px dashed var(--line);font-size:14px;opacity:.85}
+body.grown .judge,body.nospeech .judge{display:block}
 .judge button{min-width:64px;font-size:22px}
 #yes{color:var(--ok)}#nope{color:var(--no)}
-#buddy svg{width:150px;height:150px;display:block}
+.stage.haspet{padding-bottom:116px}
+#pet{position:absolute;left:0;bottom:8px;width:92px;transition:transform 1.3s ease-in-out;cursor:pointer;z-index:1}
+#pet i{display:block}#pet svg{width:92px;height:92px;display:block;filter:drop-shadow(0 6px 0 #0002)}
+#pet.flip svg{transform:scaleX(-1)}
+#pet.moving i{animation:hop .43s ease-out 3}
+#pet.cheer i{animation:cheer .9s ease-out}
+@keyframes hop{50%{transform:translateY(-30px)}}
+@keyframes cheer{30%{transform:translateY(-70px) rotate(-14deg)}60%{transform:translateY(-20px) rotate(10deg)}}
 
 .wrap{max-width:900px;margin:0 auto;padding:20px 16px}
 h2{font-size:26px;margin:0 0 10px;line-height:1.1}
 #book{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
-.st{background:var(--card);border-radius:18px;padding:6px;text-align:center;font-size:13px;box-shadow:0 3px 0 var(--line)}
+.st{background:var(--card);border-radius:18px;padding:6px;text-align:center;font-size:13px;box-shadow:0 3px 0 var(--line);min-height:0;display:block;width:100%;color:inherit;font-family:Andika,sans-serif}
+button.st{cursor:pointer}
+.st.pet{outline:3px solid var(--acc)}
 .st svg{width:100%;height:auto;display:block}
 .st.lock{opacity:.35}
 #booknote{font-size:15px;opacity:.75}

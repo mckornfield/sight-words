@@ -3,7 +3,7 @@ var $=s=>document.querySelector(s);
 var LISTS=WQ.LISTS;
 var SAME=[["to","two","too","2"],["for","four","4","fore"],["one","won","1"],["see","sea","c"],["blue","blew"],["i","eye","aye","hi"],["here","hear"],["no","know"],["be","bee","b"],["red","read","reed","wed","rad","ret","rid","bred"],["the","thee","thuh","tha","da","duh","de","dee","zuh"],["yellow","yello","yella","yelo","hello","jello","mellow","fellow"],["you","u","ewe"],["ate","eight","8"],["there","their","they're"],["by","buy","bye"],["we","wee"],["new","knew"],["our","hour","are"],["are","r"],["so","sew","sow"],["would","wood"],["right","write"],["three","3"],["a","uh","ah","ay","eh","hey"],["why","y"],["oh","o"],["i","ai","high"],["in","inn","n","en"],["we","wii"],["you","yu","yo"]];
 var NAMES={unicorn:["Sparkle","Moonbeam","Clover","Twinkle","Pebble","Starla","Honeydew","Glimmer","Bluebell","Comet","Taffy","Willow"],hero:["Captain Zoom","Bolt Girl","Iron Owl","Night Kitty","Rocket Rex","Tidal Tess","Blaze","Captain Comet","Shadow Fox","Mega Mo","Pixel Pal","Thunder Jo"],critter:["Flambit","Splashtail","Leafkin","Zappy","Pebblet","Frostling","Bloomby","Gusto","Ember","Mossy","Sparkit","Puddlo"]};
-var st={words:{},world:"critter",lists:["pre"],custom:"",stickers:[],streak5:0,auto:true};
+var st={words:{},world:"critter",lists:["pre"],custom:"",stickers:[],streak5:0,auto:true,tricks:[]};
 var adv=null,cur="",last="",judged=false,sortBy="trouble";
 
 /* ---------- storage ---------- */
@@ -63,12 +63,14 @@ function matches(text,w){
 function score(ok){
   if(judged)return;judged=true;
   const r=rec(cur);r.last=Date.now();redo=redo.filter(x=>x.w!==cur);
-  if(ok){r.right++;r.streak++;st.streak5++}else{r.wrong++;r.streak=0;redo.push({w:cur,n:3})}
+  let learned=false;
+  if(ok){r.right++;r.streak++;st.streak5++;learned=r.streak>=3&&unlockTrick(cur)}else{r.wrong++;r.streak=0;redo.push({w:cur,n:3})}
   saveWord(cur);
   const el=$("#word");
   if(ok){
     el.classList.add("pop");$("#fb").textContent=pickOne(["Awesome!","You got it!","Super reader!","Yes!","Amazing!","Way to go!"]);
     $("#fb").style.color="var(--ok)";ding(true);burst(40);petCheer();
+    if(learned){const w0=cur;$("#fb").textContent="New pet trick: “"+w0+"”!";if(st.streak5>=5)pendingTrick=w0;else setTimeout(()=>doTrick(w0),1000)}
     $("#jlab").textContent="Counted right. Tap ✗ if it was really a miss.";
     dots();
     if(st.streak5>=5){st.streak5=0;setTimeout(prize,900)}else adv=setTimeout(next,1600);
@@ -274,6 +276,57 @@ function petHop(){
 }
 function petCheer(){const el=$("#pet");if(el.hidden)return;el.classList.remove("cheer");void el.offsetWidth;el.classList.add("cheer")}
 function setPet(w,i){st.pet={w,i};saveMeta();book();renderPet()}
+
+/* ---------- pet tricks: read a word right 3 times in a row ("Got it") to teach your pet a trick ---------- */
+var TRICKS={
+ run:{fx:"dash",legs:4,ms:300},go:{fx:"dash",legs:2,ms:240},come:{fx:"dash",legs:2,ms:320},
+ jump:{fx:"bigjump",n:3},one:{fx:"bigjump",n:1},two:{fx:"bigjump",n:2},three:{fx:"bigjump",n:3},four:{fx:"bigjump",n:4},
+ fly:{fx:"float"},up:{fx:"float"},down:{fx:"chomp"},eat:{fx:"chomp"},play:{fx:"spin"},stop:{fx:"freeze"},
+ look:{fx:"look"},see:{fx:"look"},big:{fx:"grow"},little:{fx:"shrink"},yes:{fx:"nod"},no:{fx:"shake"},please:{fx:"nod",emoji:"🙏"},
+ funny:{fx:"dance",emoji:"😂"},pretty:{fx:"spin",emoji:"✨"},good:{fx:"bigjump",n:1,emoji:"👍"},thank:{fx:"nod",emoji:"💖"},
+ red:{fx:"dance",color:"#ff3b3b"},blue:{fx:"dance",color:"#2f8bff"},yellow:{fx:"dance",color:"#ffd23f"},
+ black:{fx:"dance",color:"#3a2a44"},brown:{fx:"dance",color:"#b5733a"},white:{fx:"dance",color:"#ffffff"}
+};
+var GENERIC=["spin","dance","bigjump","look","grow","nod","shake","chomp"]; // every other word still gets one
+function trickFor(w){
+  const t=TRICKS[String(w).toLowerCase()];if(t)return t;
+  let h=0;for(let k=0;k<w.length;k++)h=(h*31+w.charCodeAt(k))%997;return {fx:GENERIC[h%GENERIC.length]};
+}
+var esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+var tricking=false,trickT=null,endT=null,pendingTrick=null;
+function unlockTrick(w){if(st.tricks.indexOf(w)>=0)return false;st.tricks.push(w);renderTricks();return true}
+function seedTricks(){ // words already at "Got it" in an older save count too
+  if(!Array.isArray(st.tricks))st.tricks=[];
+  Object.keys(st.words).forEach(w=>{if(st.words[w].streak>=3&&st.tricks.indexOf(w)<0)st.tricks.push(w)});
+}
+function renderTricks(){
+  $("#tricksec").hidden=!st.tricks.length;
+  $("#tricknote").textContent=st.tricks.length+" trick"+(st.tricks.length==1?"":"s")+" learned. Tap a word to see your pet do it! Read a word right 3 times in a row to teach a new one.";
+  $("#tricks").innerHTML=st.tricks.map((w,k)=>`<button class="chip" data-k="${k}">${esc(w)}</button>`).join("");
+}
+function spark(e){const el=$("#pet"),s=document.createElement("span");s.className="fl";s.textContent=e;s.style.left=(8+Math.random()*60)+"px";el.appendChild(s);setTimeout(()=>s.remove(),1300)}
+function doTrick(w){
+  const el=$("#pet");if(el.hidden||tricking)return false;
+  const t=trickFor(w);let total=1900;
+  tricking=true;clearTimeout(petT);clearTimeout(trickT);clearTimeout(endT);
+  el.setAttribute("data-fx",t.fx);el.style.setProperty("--n",t.n||2);
+  el.style.setProperty("--glow",t.color||"transparent");el.classList.toggle("glow",!!t.color);
+  el.querySelector("b").textContent=w+"!";el.classList.remove("moving","cheer");el.classList.add("trick");
+  if(t.fx==="bigjump")total=(t.n||2)*700+400;
+  if(t.fx==="dash"){
+    const ms=t.ms||300,legs=t.legs||4,max=Math.max(0,el.parentElement.clientWidth-96);let k=0,x=petX>max/2?0:max;
+    total=legs*(ms+30)+500;el.style.transitionDuration=ms/1000+"s";el.style.transitionTimingFunction="linear";
+    (function leg(){if(!tricking||k>=legs)return;el.classList.toggle("flip",x<petX);petX=x;el.style.transform="translateX("+x+"px)";x=max-x;k++;trickT=setTimeout(leg,ms+30)})();
+  }
+  if(t.emoji)for(let k=0;k<4;k++)setTimeout(()=>spark(t.emoji),k*300);
+  endT=setTimeout(endTrick,total);return true;
+}
+function endTrick(){
+  const el=$("#pet");tricking=false;clearTimeout(trickT);
+  el.classList.remove("trick","glow","moving","cheer");el.removeAttribute("data-fx");el.style.transitionDuration="";el.style.transitionTimingFunction="";
+  clearTimeout(petT);if(!el.hidden)petT=setTimeout(petHop,900);
+}
+function afterPrize(){$("#prize").style.display="none";next();if(pendingTrick){const w=pendingTrick;pendingTrick=null;setTimeout(()=>doTrick(w),900)}}
 function prize(){
   const i=st.stickers.filter(s=>s.w===st.world).length;
   st.stickers.push({w:st.world,i,t:Date.now()});lastPrize={w:st.world,i};saveMeta();renderPet();
@@ -313,8 +366,9 @@ $("#hear").onclick=()=>say();
 $("#skip").onclick=next;
 $("#yes").onclick=()=>judged?undo(true):score(true);
 $("#nope").onclick=()=>judged?undo(false):score(false);
-$("#pok").onclick=()=>{$("#prize").style.display="none";next()};
-$("#ppet").onclick=()=>{if(lastPrize)setPet(lastPrize.w,lastPrize.i);$("#prize").style.display="none";next();setTimeout(petCheer,700)};
+$("#pok").onclick=afterPrize;
+$("#ppet").onclick=()=>{if(lastPrize)setPet(lastPrize.w,lastPrize.i);afterPrize();setTimeout(petCheer,700)};
+$("#tricks").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;if(!doTrick(st.tricks[+b.dataset.k])&&$("#pet").hidden)$("#tricknote").textContent="Find your first friend and it will do this trick!"};
 $("#book").onclick=e=>{const b=e.target.closest("button.st");if(b)setPet(b.dataset.w,+b.dataset.i)};
 $("#pet").onclick=petCheer;
 $("#saveList").onclick=()=>{st.lists=[...document.querySelectorAll("#lists input:checked")].map(i=>i.value);st.custom=$("#custom").value.trim();saveMeta();$("#listMsg").textContent=pool().length+" words in the mix.";next();renderParent()};
@@ -323,18 +377,18 @@ $("#optHands").onchange=e=>{st.handsFree=e.target.checked;saveMeta();if(!st.hand
 $("#reset").onclick=()=>$("#confirm").style.display="inline-flex";
 $("#resetNo").onclick=()=>$("#confirm").style.display="none";
 $("#resetYes").onclick=()=>{
-  const old=Object.keys(st.words);st.words={};st.stickers=[];st.streak5=0;
-  saveMeta();$("#confirm").style.display="none";dots();book();renderParent();
+  st.words={};st.stickers=[];st.streak5=0;st.tricks=[];st.pet=null;
+  saveMeta();$("#confirm").style.display="none";dots();book();renderPet();renderTricks();renderParent();
 };
 $("#tbl thead").onclick=e=>{const s=e.target.dataset.s;if(s){sortBy=sortBy===s?"trouble":s;renderParent()}};
 document.addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA"||e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")next();if(e.key==="y")$("#yes").click();if(e.key==="n")$("#nope").click()});
 
 /* ---------- boot ---------- */
 dbg("browser: "+navigator.userAgent+" | online="+navigator.onLine+" | homescreen="+!!navigator.standalone);
-setWorld(st.world);dots();renderPet();next();
+seedTricks();setWorld(st.world);dots();renderPet();renderTricks();next();
 $("#micNote").textContent=SR?"Mic is on: she taps Say it! and reads. While the Grown-ups panel is open, ✓ / ✗ buttons show on the card so you can overrule any call. On iPhone/iPad, Dictation must be on (Settings → General → Keyboard).":"This browser can't do speech checking (try Safari or Chrome). The ✓ / ✗ buttons work everywhere.";
 if(!SR){$("#say").style.opacity=".55";document.body.classList.add("nospeech")}
 $("#exp").onclick=()=>{const b=new Blob([JSON.stringify(st,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="word-quest-progress-"+new Date().toLocaleDateString("en-CA")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
-$("#imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.words)throw 0;st=Object.assign(st,d);saveLocal();setWorld(st.world);dots();renderPet();renderLists();renderParent();next();$("#impMsg").textContent="Progress loaded."}catch(x){$("#impMsg").textContent="That file didn't look like Word Quest progress."}e.target.value=""};
+$("#imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.words)throw 0;st=Object.assign(st,d);seedTricks();saveLocal();setWorld(st.world);dots();renderPet();renderTricks();renderLists();renderParent();next();$("#impMsg").textContent="Progress loaded."}catch(x){$("#impMsg").textContent="That file didn't look like Word Quest progress."}e.target.value=""};
 window.__wq=1;
 })();

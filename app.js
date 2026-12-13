@@ -86,7 +86,9 @@ function score(ok){
   if(ok){
     el.classList.add("pop");$("#fb").textContent=pickOne(["Awesome!","You got it!","Super reader!","Yes!","Amazing!","Way to go!"]);
     $("#fb").style.color="var(--ok)";ding(true);burst(40);petCheer();
-    if(learned){const w0=cur;$("#fb").textContent="New pet trick: “"+w0+"”!";if(st.streak5>=need())pendingTrick=w0;else setTimeout(()=>doTrick(w0),1000)}
+    if(learned){const w0=cur;
+      if(isMod(w0))$("#fb").textContent="New helper word: “"+w0+"”! It changes a trick.";
+      else{$("#fb").textContent="New pet trick: “"+w0+"”!";if(st.streak5>=need())pendingTrick=w0;else setTimeout(()=>doTrick(w0),1000)}}
     $("#jlab").textContent="Counted right. Tap ✗ if it was really a miss.";
     dots();
     if(st.streak5>=need()){st.streak5=0;setTimeout(prize,900)}else adv=setTimeout(next,1600);
@@ -298,13 +300,20 @@ function setPet(w,i){st.pet={w,i};saveMeta();book();renderPet()}
 /* ---------- pet tricks: read a word right 3 times in a row ("Got it") to teach your pet a trick ---------- */
 var TRICKS={
  run:{fx:"dash",legs:4,ms:300},go:{fx:"dash",legs:2,ms:240},come:{fx:"dash",legs:2,ms:320},
- jump:{fx:"bigjump",n:3},one:{fx:"bigjump",n:1},two:{fx:"bigjump",n:2},three:{fx:"bigjump",n:3},four:{fx:"bigjump",n:4},
+ jump:{fx:"bigjump",n:3},
  fly:{fx:"float"},up:{fx:"float"},down:{fx:"chomp"},eat:{fx:"chomp"},play:{fx:"spin"},stop:{fx:"freeze"},
- look:{fx:"look"},see:{fx:"look"},big:{fx:"grow"},little:{fx:"shrink"},yes:{fx:"nod"},no:{fx:"shake"},please:{fx:"nod",emoji:"🙏"},
+ look:{fx:"look"},see:{fx:"look"},yes:{fx:"nod"},no:{fx:"shake"},please:{fx:"nod",emoji:"🙏"},
  funny:{fx:"dance",emoji:"😂"},pretty:{fx:"spin",emoji:"✨"},good:{fx:"bigjump",n:1,emoji:"👍"},thank:{fx:"nod",emoji:"💖"},
  red:{fx:"dance",color:"#ff3b3b"},blue:{fx:"dance",color:"#2f8bff"},yellow:{fx:"dance",color:"#ffd23f"},
  black:{fx:"dance",color:"#3a2a44"},brown:{fx:"dance",color:"#b5733a"},white:{fx:"dance",color:"#ffffff"}
 };
+/* Modifiers change a trick instead of being one: tap "three", then "run" = run three times. */
+var MODS={one:{n:1},two:{n:2},three:{n:3},four:{n:4},big:{sz:1.7},little:{sz:.6}};
+/* Little function words get no trick at all. */
+var NOTRICK=("a an and as at am are be by for from had has he her him his i in is it me my of on or our she so that the they them then this to too we was were what when where who will with you there here but").split(" ");
+var isMod=w=>MODS.hasOwnProperty(String(w).toLowerCase());
+var hasTrick=w=>NOTRICK.indexOf(String(w).toLowerCase())<0;
+var picked=[]; // modifiers switched on, waiting for a trick
 var GENERIC=["spin","dance","bigjump","look","grow","nod","shake","chomp"]; // every other word still gets one
 function trickFor(w){
   const t=TRICKS[String(w).toLowerCase()];if(t)return t;
@@ -312,27 +321,40 @@ function trickFor(w){
 }
 var esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 var tricking=false,trickT=null,endT=null,pendingTrick=null;
-function unlockTrick(w){if(st.tricks.indexOf(w)>=0)return false;st.tricks.push(w);renderTricks();return true}
+function unlockTrick(w){if(!hasTrick(w)||st.tricks.indexOf(w)>=0)return false;st.tricks.push(w);renderTricks();return true}
 function seedTricks(){ // words already at "Got it" in an older save count too
   if(!Array.isArray(st.tricks))st.tricks=[];
-  Object.keys(st.words).forEach(w=>{if(bx(st.words[w])>=3&&st.tricks.indexOf(w)<0)st.tricks.push(w)});
+  Object.keys(st.words).forEach(w=>{if(bx(st.words[w])>=3&&hasTrick(w)&&st.tricks.indexOf(w)<0)st.tricks.push(w)});
+  st.tricks=st.tricks.filter(hasTrick);
 }
 function renderTricks(){
   $("#tricksec").hidden=!st.tricks.length;
-  $("#tricknote").textContent=st.tricks.length+" trick"+(st.tricks.length==1?"":"s")+" learned. Tap a word to see your pet do it! Read a word right 3 times, on different visits, to teach a new one.";
-  $("#tricks").innerHTML=st.tricks.map((w,k)=>`<button class="chip" data-k="${k}">${esc(w)}</button>`).join("");
+  const acts=st.tricks.filter(w=>!isMod(w)),mods=st.tricks.filter(isMod);
+  picked=picked.filter(w=>mods.indexOf(w)>=0);
+  $("#tricknote").textContent=picked.length?"“"+picked.join(" ")+"” is on. Now tap a trick!":st.tricks.length+" learned. Tap a word to see your pet do it! "+(mods.length?"Helper words (dashed) change the next trick: tap one, then a trick. ":"")+"Read a word right 3 times, on different visits, to teach a new one.";
+  $("#tricks").innerHTML=acts.map(w=>`<button class="chip" data-w="${esc(w)}">${esc(w)}</button>`).join("")+
+    mods.map(w=>`<button class="chip mod${picked.indexOf(w)>=0?" on":""}" data-w="${esc(w)}" aria-pressed="${picked.indexOf(w)>=0}">＋ ${esc(w)}</button>`).join("");
+}
+function pickMod(w){ // one count word and one size word at a time
+  const same=x=>("n" in MODS[x])===("n" in MODS[w]);
+  const was=picked.indexOf(w)>=0;picked=picked.filter(x=>!same(x));if(!was)picked.push(w);renderTricks();
 }
 function spark(e){const el=$("#pet"),s=document.createElement("span");s.className="fl";s.textContent=e;s.style.left=(8+Math.random()*60)+"px";el.appendChild(s);setTimeout(()=>s.remove(),1300)}
-function doTrick(w){
+function doTrick(w,mods){
   const el=$("#pet");if(el.hidden||tricking)return false;
-  const t=trickFor(w);let total=1900;
-  tricking=true;clearTimeout(petT);clearTimeout(trickT);clearTimeout(endT);
+  mods=mods||[];let cnt=1,sz=1;mods.forEach(m=>{const d=MODS[m];if(d.n)cnt=d.n;if(d.sz)sz=d.sz});
+  const t=Object.assign({},trickFor(w));if(cnt>1||mods.some(m=>MODS[m].n))t.n=cnt;let total=1900;
+  tricking=true;el.style.setProperty("--sz",sz);clearTimeout(petT);clearTimeout(trickT);clearTimeout(endT);
   el.setAttribute("data-fx",t.fx);el.style.setProperty("--n",t.n||2);
   el.style.setProperty("--glow",t.color||"transparent");el.classList.toggle("glow",!!t.color);
-  el.querySelector("b").textContent=w+"!";el.classList.remove("moving","cheer");el.classList.add("trick");
+  el.querySelector("b").textContent=(mods.length?mods.join(" ")+" ":"")+w+"!";el.classList.remove("moving","cheer");el.classList.add("trick");
   if(t.fx==="bigjump")total=(t.n||2)*700+400;
+  else if(cnt>1&&t.fx!=="dash"){ // run the whole trick again, count times
+    const one=({float:1900,grow:1900,shrink:1900,freeze:1900,look:1900,spin:1900,nod:1900,shake:1700})[t.fx]||1500;total=one*cnt;
+    for(let k=1;k<cnt;k++)setTimeout(()=>{if(!tricking)return;el.removeAttribute("data-fx");void el.offsetWidth;el.setAttribute("data-fx",t.fx)},k*one);
+  }
   if(t.fx==="dash"){
-    const ms=t.ms||300,legs=t.legs||4,max=Math.max(0,el.parentElement.clientWidth-96);let k=0,x=petX>max/2?0:max;
+    const ms=t.ms||300,legs=(t.legs||4)*cnt,max=Math.max(0,el.parentElement.clientWidth-96);let k=0,x=petX>max/2?0:max;
     total=legs*(ms+30)+500;el.style.transitionDuration=ms/1000+"s";el.style.transitionTimingFunction="linear";
     (function leg(){if(!tricking||k>=legs)return;el.classList.toggle("flip",x<petX);petX=x;el.style.transform="translateX("+x+"px)";x=max-x;k++;trickT=setTimeout(leg,ms+30)})();
   }
@@ -341,7 +363,7 @@ function doTrick(w){
 }
 function endTrick(){
   const el=$("#pet");tricking=false;clearTimeout(trickT);
-  el.classList.remove("trick","glow","moving","cheer");el.removeAttribute("data-fx");el.style.transitionDuration="";el.style.transitionTimingFunction="";
+  el.classList.remove("trick","glow","moving","cheer");el.removeAttribute("data-fx");el.style.removeProperty("--sz");el.style.transitionDuration="";el.style.transitionTimingFunction="";
   clearTimeout(petT);if(!el.hidden)petT=setTimeout(petHop,900);
 }
 function afterPrize(){$("#prize").style.display="none";next();if(pendingTrick){const w=pendingTrick;pendingTrick=null;setTimeout(()=>doTrick(w),900)}}
@@ -386,7 +408,10 @@ $("#yes").onclick=()=>judged?undo(true):score(true);
 $("#nope").onclick=()=>judged?undo(false):score(false);
 $("#pok").onclick=afterPrize;
 $("#ppet").onclick=()=>{if(lastPrize)setPet(lastPrize.w,lastPrize.i);afterPrize();setTimeout(petCheer,700)};
-$("#tricks").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;if(!doTrick(st.tricks[+b.dataset.k])&&$("#pet").hidden)$("#tricknote").textContent="Find your first friend and it will do this trick!"};
+$("#tricks").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const w=b.dataset.w;
+  if(isMod(w)){pickMod(w);return}
+  if($("#pet").hidden){$("#tricknote").textContent="Find your first friend and it will do this trick!";return}
+  if(doTrick(w,picked)){picked=[];renderTricks()}};
 $("#book").onclick=e=>{const b=e.target.closest("button.st");if(b)setPet(b.dataset.w,+b.dataset.i)};
 $("#pet").onclick=petCheer;
 $("#saveList").onclick=()=>{st.lists=[...document.querySelectorAll("#lists input:checked")].map(i=>i.value);st.custom=$("#custom").value.trim();saveMeta();$("#listMsg").textContent=pool().length+" words in the mix.";next();renderParent()};

@@ -5,7 +5,7 @@ var LISTS={
  pri:{name:"Primer (52)",w:"all am are at ate be black brown but came did do eat four get good have he into like must new no now on our out please pretty ran ride saw say she so soon that there they this too under want was well went what white who will with yes"},
  g1:{name:"First grade (41)",w:"after again an any as ask by could every fly from give going had has her him his how just know let live may of old once open over put round some stop take thank them then think walk were when"}
 };
-var SAME=[["to","two","too","2"],["for","four","4","fore"],["one","won","1"],["see","sea","c"],["blue","blew"],["i","eye","aye","hi"],["here","hear"],["no","know"],["be","bee","b"],["red","read"],["you","u","ewe"],["ate","eight","8"],["there","their","they're"],["by","buy","bye"],["we","wee"],["new","knew"],["our","hour","are"],["are","r"],["so","sew","sow"],["would","wood"],["right","write"],["three","3"],["a","uh","ah","ay","eh","hey"],["why","y"],["oh","o"],["i","ai","high"],["in","inn","n","en"],["we","wii"],["you","yu","yo"]];
+var SAME=[["to","two","too","2"],["for","four","4","fore"],["one","won","1"],["see","sea","c"],["blue","blew"],["i","eye","aye","hi"],["here","hear"],["no","know"],["be","bee","b"],["red","read","reed","wed","rad","ret","rid","bred"],["the","thee","thuh","tha","da","duh","de","dee","zuh"],["yellow","yello","yella","yelo","hello","jello","mellow","fellow"],["you","u","ewe"],["ate","eight","8"],["there","their","they're"],["by","buy","bye"],["we","wee"],["new","knew"],["our","hour","are"],["are","r"],["so","sew","sow"],["would","wood"],["right","write"],["three","3"],["a","uh","ah","ay","eh","hey"],["why","y"],["oh","o"],["i","ai","high"],["in","inn","n","en"],["we","wii"],["you","yu","yo"]];
 var NAMES={unicorn:["Sparkle","Moonbeam","Clover","Twinkle","Pebble","Starla","Honeydew","Glimmer","Bluebell","Comet","Taffy","Willow"],hero:["Captain Zoom","Bolt Girl","Iron Owl","Night Kitty","Rocket Rex","Tidal Tess","Blaze","Captain Comet","Shadow Fox","Mega Mo","Pixel Pal","Thunder Jo"],critter:["Flambit","Splashtail","Leafkin","Zappy","Pebblet","Frostling","Bloomby","Gusto","Ember","Mossy","Sparkit","Puddlo"]};
 var st={words:{},world:"critter",lists:["pre"],custom:"",stickers:[],streak5:0,auto:true};
 var adv=null,cur="",last="",judged=false,sortBy="trouble";
@@ -58,8 +58,11 @@ function autoListen(ms){
 var norm=s=>s.toLowerCase().replace(/[^a-z0-9' ]/g," ").split(/\s+/).filter(Boolean);
 function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]==b[j-1]?0:1));p=t}}return d[b.length]}
 function matches(text,w){
-  const t=w.toLowerCase(),g=[t,...SAME.filter(x=>x.includes(t)).flat()];
-  return norm(text).some(h=>g.includes(h)||(t.length>=5&&lev(h,t)<=1));
+  var t=w.toLowerCase(),g=[t];
+  SAME.forEach(x=>{if(x.indexOf(t)>=0)g=g.concat(x)});
+  var toks=norm(text),cands=toks.length>1?toks.concat([toks.join("")]):toks; // "yell low" also tried as "yelllow"
+  var tol=t.length>=6?2:t.length>=5?1:0; // longer words forgive more slips
+  return cands.some(h=>g.indexOf(h)>=0||(tol>0&&lev(h,t)<=tol));
 }
 function score(ok){
   if(judged)return;judged=true;

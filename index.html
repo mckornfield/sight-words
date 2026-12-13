@@ -46,7 +46,7 @@ header h1{margin:0;font-size:32px;line-height:1.05}
 .dots i{width:18px;height:18px;border-radius:50%;background:var(--line);display:block}
 .dots i.on{background:var(--acc);box-shadow:0 0 0 3px var(--main) inset}
 #say{display:inline-flex;align-items:center;gap:10px;background:var(--main);color:#fff;font-size:24px;min-height:72px;padding:0 30px;border-radius:40px;box-shadow:0 5px 0 #0003}
-#say.live{animation:pulse 1s infinite}
+#say.live{animation:pulse 1s infinite;background:var(--ok)}
 @keyframes pulse{50%{transform:scale(1.06)}}
 .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 #fb{min-height:30px;margin-top:10px;font-size:20px;font-family:Fredoka,sans-serif}
@@ -143,6 +143,7 @@ textarea{width:100%;font:16px Andika,sans-serif;border-radius:12px;border:1px so
     <fieldset>
       <legend>Settings</legend>
       <label><input type="checkbox" id="optAuto" checked> Read the word aloud after a miss</label>
+      <label><input type="checkbox" id="optHands"> Hands-free: turn the mic on by itself for each new word</label>
       <div class="row" style="justify-content:flex-start;margin-top:10px">
         <button id="reset">Reset all progress</button>
         <span id="confirm"><span>Erase every score and sticker?</span><button id="resetYes" style="color:var(--no)">Yes, erase</button><button id="resetNo">Keep</button></span>
@@ -204,6 +205,13 @@ function next(){
   const el=$("#word");el.textContent=cur;el.classList.remove("pop","shake");
   $("#fb").textContent="";$("#heard").textContent="";
   $("#jlab").textContent="Grown-up: did she read it?";
+  autoListen(700);
+}
+// Hands-free: start the mic on its own, once she has tapped Say it! herself (browsers need that first tap).
+let autoT=null,micUsed=false;
+function autoListen(ms){
+  clearTimeout(autoT);if(!st.handsFree||!micUsed||!SR)return;
+  autoT=setTimeout(()=>{if(!listening&&!recog&&$("#prize").style.display!=="grid"&&!speechSynthesis.speaking)listen(false)},ms);
 }
 
 /* ---------- judging ---------- */
@@ -245,7 +253,9 @@ let netTries=0,heard="",timer=null,watchdog=null,listening=false,gotIt=false,dea
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recog=null;
 const DEBUG=/debug/.test(location.hash);
 function dbg(m){if(!DEBUG)return;const el=$("#dbg");el.hidden=false;el.textContent=(new Date().toLocaleTimeString()+"  "+m+"\n"+el.textContent).slice(0,5000)}
-function listen(){
+function micUI(on){listening=on;const b=$("#say");b.classList.toggle("live",on);b.setAttribute("aria-pressed",on);b.querySelector("span").textContent=on?"Listening…":"Say it!"}
+function listen(tap){
+  if(tap){micUsed=true;clearTimeout(autoT)}
   if(!SR){$("#heard").textContent="This browser can't listen. Try Safari or Chrome. Grown-ups can tap ✓ or ✗.";return}
   if(listening&&recog){finish();return} // second tap = "I'm done talking"
   try{if(speechSynthesis.speaking)speechSynthesis.cancel()}catch(e){}
@@ -255,7 +265,7 @@ function listen(){
 }
 function start(){
   const r=recog=new SR();r.lang="en-US";r.interimResults=true;r.maxAlternatives=5;r.continuous=false;
-  r.onstart=()=>{if(r!==recog)return;dbg("start");listening=true;$("#say").classList.add("live");$("#heard").textContent="Listening… read the word!"};
+  r.onstart=()=>{if(r!==recog)return;dbg("start");micUI(true);$("#heard").textContent="Listening… read the word!"};
   r.onresult=e=>{
     if(r!==recog)return;
     let disp="",alts=[],fin=false;
@@ -291,11 +301,11 @@ function ended(){
 // Drop the current recognizer without judging (new word, or the app is about to talk).
 function stopListening(){
   if(!recog)return;const r=recog;recog=null;deadline=0;
-  clearTimeout(timer);clearTimeout(watchdog);listening=false;$("#say").classList.remove("live");
+  clearTimeout(timer);clearTimeout(watchdog);micUI(false);
   try{r.abort()}catch(e){}
 }
 function idle(){
-  listening=false;$("#say").classList.remove("live");clearTimeout(timer);clearTimeout(watchdog);
+  micUI(false);clearTimeout(timer);clearTimeout(watchdog);
   if(gotIt)return;
   if(errMsg){$("#heard").textContent=errMsg;return}
   if(!heard.trim()){$("#heard").textContent="I didn't hear anything. Try again, a little louder!";return}
@@ -328,7 +338,7 @@ function say(retry){
     const u=new SpeechSynthesisUtterance(w);u.lang="en-US";u.rate=.8;u.volume=1;
     let started=false;
     u.onstart=()=>{started=true;dbg("speak: start")};
-    u.onend=()=>dbg("speak: end");
+    u.onend=()=>{dbg("speak: end");if(judged&&cur===w)autoListen(400)}; // hands-free: let her try again after hearing it
     u.onerror=e=>dbg("speak: error "+e.error);
     ss.speak(u);dbg("speak: “"+w+"”");
     // iOS sometimes swallows speech just after the mic turns off: try once more.
@@ -416,13 +426,13 @@ function renderParent(){
 }
 function renderLists(){
   $("#lists").innerHTML=Object.entries(LISTS).map(([k,l])=>`<label><input type="checkbox" value="${k}" ${st.lists.includes(k)?"checked":""}> ${l.name}</label>`).join("");
-  $("#custom").value=st.custom;$("#optAuto").checked=st.auto;
+  $("#custom").value=st.custom;$("#optAuto").checked=st.auto;$("#optHands").checked=!!st.handsFree;
 }
 
 /* ---------- events ---------- */
 document.querySelectorAll(".worlds button").forEach(b=>b.onclick=()=>{setWorld(b.dataset.w);saveMeta()});
 $("#grown").onclick=()=>{const p=$("#parent");p.hidden=!p.hidden;renderLists();renderParent();if(!p.hidden)p.scrollIntoView({behavior:"smooth"})};
-$("#say").onclick=listen;
+$("#say").onclick=()=>listen(true);
 $("#hear").onclick=()=>say();
 $("#skip").onclick=next;
 $("#yes").onclick=()=>judged?undo(true):score(true);
@@ -430,6 +440,7 @@ $("#nope").onclick=()=>judged?undo(false):score(false);
 $("#pok").onclick=()=>{$("#prize").style.display="none";next()};
 $("#saveList").onclick=()=>{st.lists=[...document.querySelectorAll("#lists input:checked")].map(i=>i.value);st.custom=$("#custom").value.trim();saveMeta();$("#listMsg").textContent=pool().length+" words in the mix.";next();renderParent()};
 $("#optAuto").onchange=e=>{st.auto=e.target.checked;saveMeta()};
+$("#optHands").onchange=e=>{st.handsFree=e.target.checked;saveMeta();if(!st.handsFree)clearTimeout(autoT)};
 $("#reset").onclick=()=>$("#confirm").style.display="inline-flex";
 $("#resetNo").onclick=()=>$("#confirm").style.display="none";
 $("#resetYes").onclick=()=>{

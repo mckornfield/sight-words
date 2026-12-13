@@ -1,20 +1,20 @@
-{
-const $=s=>document.querySelector(s);
-const LISTS={
+(function(){
+var $=s=>document.querySelector(s);
+var LISTS={
  pre:{name:"Pre-primer (40)",w:"a and away big blue can come down find for funny go help here I in is it jump little look make me my not one play red run said see the three to two up we where yellow you"},
  pri:{name:"Primer (52)",w:"all am are at ate be black brown but came did do eat four get good have he into like must new no now on our out please pretty ran ride saw say she so soon that there they this too under want was well went what white who will with yes"},
  g1:{name:"First grade (41)",w:"after again an any as ask by could every fly from give going had has her him his how just know let live may of old once open over put round some stop take thank them then think walk were when"}
 };
-const SAME=[["to","two","too","2"],["for","four","4","fore"],["one","won","1"],["see","sea","c"],["blue","blew"],["i","eye","aye","hi"],["here","hear"],["no","know"],["be","bee","b"],["red","read"],["you","u","ewe"],["ate","eight","8"],["there","their","they're"],["by","buy","bye"],["we","wee"],["new","knew"],["our","hour","are"],["are","r"],["so","sew","sow"],["would","wood"],["right","write"],["three","3"],["a","uh","ah","ay","eh","hey"],["why","y"],["oh","o"],["i","ai","high"],["in","inn","n","en"],["we","wii"],["you","yu","yo"]];
-const NAMES={unicorn:["Sparkle","Moonbeam","Clover","Twinkle","Pebble","Starla","Honeydew","Glimmer","Bluebell","Comet","Taffy","Willow"],hero:["Captain Zoom","Bolt Girl","Iron Owl","Night Kitty","Rocket Rex","Tidal Tess","Blaze","Captain Comet","Shadow Fox","Mega Mo","Pixel Pal","Thunder Jo"],critter:["Flambit","Splashtail","Leafkin","Zappy","Pebblet","Frostling","Bloomby","Gusto","Ember","Mossy","Sparkit","Puddlo"]};
-let st={words:{},world:"critter",lists:["pre"],custom:"",stickers:[],streak5:0,auto:true};
-let adv=null,cur="",last="",judged=false,sortBy="trouble";
+var SAME=[["to","two","too","2"],["for","four","4","fore"],["one","won","1"],["see","sea","c"],["blue","blew"],["i","eye","aye","hi"],["here","hear"],["no","know"],["be","bee","b"],["red","read"],["you","u","ewe"],["ate","eight","8"],["there","their","they're"],["by","buy","bye"],["we","wee"],["new","knew"],["our","hour","are"],["are","r"],["so","sew","sow"],["would","wood"],["right","write"],["three","3"],["a","uh","ah","ay","eh","hey"],["why","y"],["oh","o"],["i","ai","high"],["in","inn","n","en"],["we","wii"],["you","yu","yo"]];
+var NAMES={unicorn:["Sparkle","Moonbeam","Clover","Twinkle","Pebble","Starla","Honeydew","Glimmer","Bluebell","Comet","Taffy","Willow"],hero:["Captain Zoom","Bolt Girl","Iron Owl","Night Kitty","Rocket Rex","Tidal Tess","Blaze","Captain Comet","Shadow Fox","Mega Mo","Pixel Pal","Thunder Jo"],critter:["Flambit","Splashtail","Leafkin","Zappy","Pebblet","Frostling","Bloomby","Gusto","Ember","Mossy","Sparkit","Puddlo"]};
+var st={words:{},world:"critter",lists:["pre"],custom:"",stickers:[],streak5:0,auto:true};
+var adv=null,cur="",last="",judged=false,sortBy="trouble";
 
 /* ---------- storage ---------- */
-const LK="wordquest-v1";
+var LK="wordquest-v1";
 try{const s=JSON.parse(localStorage.getItem(LK)||"null");if(s)st=Object.assign(st,s)}catch(e){}
 function saveLocal(){try{localStorage.setItem(LK,JSON.stringify(st))}catch(e){}}
-const key=w=>"w_"+w.toLowerCase().replace(/[^a-z0-9]/g,"_");
+var key=w=>"w_"+w.toLowerCase().replace(/[^a-z0-9]/g,"_");
 function saveWord(w){saveLocal()}
 function saveMeta(){saveLocal()}
 
@@ -33,7 +33,7 @@ function pick(){
   return p[0];
 }
 // Missed words come back after a few other words (this session only; long-term weighting is in pick()).
-let redo=[];
+var redo=[];
 function dueRedo(){
   redo.forEach(r=>r.n--);
   const ok=pool(),r=redo.find(r=>r.n<=0&&ok.includes(r.w)&&r.w!==cur);
@@ -48,14 +48,14 @@ function next(){
   autoListen(700);
 }
 // Hands-free: start the mic on its own, once she has tapped Say it! herself (browsers need that first tap).
-let autoT=null,micUsed=false;
+var autoT=null,micUsed=false;
 function autoListen(ms){
   clearTimeout(autoT);if(!st.handsFree||!micUsed||!SR)return;
   autoT=setTimeout(()=>{if(!listening&&!recog&&$("#prize").style.display!=="grid"&&!speechSynthesis.speaking)listen(false)},ms);
 }
 
 /* ---------- judging ---------- */
-const norm=s=>s.toLowerCase().replace(/[^a-z0-9' ]/g," ").split(/\s+/).filter(Boolean);
+var norm=s=>s.toLowerCase().replace(/[^a-z0-9' ]/g," ").split(/\s+/).filter(Boolean);
 function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]==b[j-1]?0:1));p=t}}return d[b.length]}
 function matches(text,w){
   const t=w.toLowerCase(),g=[t,...SAME.filter(x=>x.includes(t)).flat()];
@@ -87,12 +87,12 @@ function undo(ok){ // grown-up override after an automatic call
   if(ok){r.wrong=Math.max(0,r.wrong-1);judged=false;score(true)}
   else{r.right=Math.max(0,r.right-1);st.streak5=Math.max(0,st.streak5-1);judged=false;score(false);dots()}
 }
-const pickOne=a=>a[Math.floor(Math.random()*a.length)];
+var pickOne=a=>a[Math.floor(Math.random()*a.length)];
 
 /* ---------- speech ---------- */
-let startNote=null,netTries=0,heard="",timer=null,watchdog=null,listening=false,gotIt=false,deadline=0,errMsg=null;
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recog=null;
-const DEBUG=/debug/.test(location.hash);
+var startNote=null,netTries=0,heard="",timer=null,watchdog=null,listening=false,gotIt=false,deadline=0,errMsg=null;
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;var recog=null;
+var DEBUG=/debug/.test(location.hash);
 function dbg(m){if(!DEBUG)return;const el=$("#dbg");el.hidden=false;el.textContent=(new Date().toLocaleTimeString()+"  "+m+"\n"+el.textContent).slice(0,5000)}
 function micUI(on){listening=on;const b=$("#say");b.classList.toggle("live",on);b.setAttribute("aria-pressed",on);b.querySelector("span").textContent=on?"Listening…":"Say it!"}
 function listen(tap){
@@ -162,7 +162,7 @@ function hit(){
   clearTimeout(adv);adv=setTimeout(next,1600);
 }
 // iOS only lets sound and speech start from a tap, so warm both up on the first touch.
-let unlocked=false;
+var unlocked=false;
 function unlockAudio(){
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=="running")ac.resume()}catch(e){}
   if(unlocked)return;unlocked=true;
@@ -189,13 +189,13 @@ function say(retry){
 }
 
 /* ---------- sounds + confetti ---------- */
-let ac=null;
+var ac=null;
 function ding(ok){
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
     const notes=ok?[523,659,784,1046]:[330,262];
     notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.15,ac.currentTime+i*.09);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+i*.09+.3);o.connect(g).connect(ac.destination);o.start(ac.currentTime+i*.09);o.stop(ac.currentTime+i*.09+.32)})}catch(e){}
 }
-const cv=$("#fx"),cx=cv.getContext("2d");let parts=[];
+var cv=$("#fx"),cx=cv.getContext("2d");var parts=[];
 function burst(n){
   if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
   cv.width=innerWidth;cv.height=innerHeight;
@@ -211,7 +211,7 @@ function tick(){
 }
 
 /* ---------- original sticker characters ---------- */
-const PAL=[["#ff8fc7","#ffd23f","#7fd4ff"],["#b48cff","#ff9a3c","#7fe0b0"],["#7fd4ff","#ff6fa1","#ffe37a"],["#9be37a","#c48bff","#ffb3d1"],["#ffb86b","#6fb8ff","#ff7a7a"],["#f5f5ff","#ff8fc7","#9ad0ff"]];
+var PAL=[["#ff8fc7","#ffd23f","#7fd4ff"],["#b48cff","#ff9a3c","#7fe0b0"],["#7fd4ff","#ff6fa1","#ffe37a"],["#9be37a","#c48bff","#ffb3d1"],["#ffb86b","#6fb8ff","#ff7a7a"],["#f5f5ff","#ff8fc7","#9ad0ff"]];
 function sticker(world,i){
   const [a,b,c]=PAL[i%PAL.length],v=Math.floor(i/PAL.length)+i;
   const eyes=`<circle cx="48" cy="66" r="6" fill="#2a1a33"/><circle cx="72" cy="66" r="6" fill="#2a1a33"/><circle cx="50" cy="64" r="2" fill="#fff"/><circle cx="74" cy="64" r="2" fill="#fff"/><path d="M54 78q6 6 12 0" stroke="#2a1a33" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="40" cy="76" r="5" fill="#ff7aa8" opacity=".5"/><circle cx="80" cy="76" r="5" fill="#ff7aa8" opacity=".5"/>`;
@@ -226,7 +226,7 @@ function sticker(world,i){
   const tails=[`<path d="M96 80q18-6 14-28q-6 12-12 8q4 10-6 14z" fill="#ff7a3c"/>`,`<path d="M96 84q20 0 18-20q-10 4-12 0z" fill="#3ec5ff"/>`,`<path d="M96 82l10-6-4 10 12-4-14 18z" fill="#ffd23f"/>`,`<ellipse cx="104" cy="72" rx="10" ry="16" fill="#4cc36b" transform="rotate(30 104 72)"/>`][i%4];
   return `<svg viewBox="0 0 120 120">${tails}${ears}<ellipse cx="60" cy="70" rx="40" ry="36" fill="${a}"/><ellipse cx="60" cy="86" rx="22" ry="16" fill="${c}" opacity=".7"/>${eyes}</svg>`;
 }
-const sname=(w,i)=>NAMES[w][i%12]+(i>=12?" "+(Math.floor(i/12)+1):"");
+var sname=(w,i)=>NAMES[w][i%12]+(i>=12?" "+(Math.floor(i/12)+1):"");
 
 /* ---------- render ---------- */
 function dots(){$("#dots").innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<st.streak5?"on":""}"></i>`).join("")}
@@ -241,7 +241,7 @@ function book(){
 }
 
 /* ---------- pet: a sticker that hops around under the card ---------- */
-let petT=null,petX=0,lastPrize=null;
+var petT=null,petX=0,lastPrize=null;
 function petSticker(){const p=st.pet;if(p&&NAMES[p.w]&&st.stickers.some(s=>s.w===p.w&&s.i===p.i))return p;return st.stickers[st.stickers.length-1]||null}
 function renderPet(){
   const el=$("#pet"),p=petSticker();clearTimeout(petT);
@@ -320,4 +320,4 @@ if(!SR){$("#say").style.opacity=".55";document.body.classList.add("nospeech")}
 $("#exp").onclick=()=>{const b=new Blob([JSON.stringify(st,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="word-quest-progress-"+new Date().toLocaleDateString("en-CA")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $("#imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.words)throw 0;st=Object.assign(st,d);saveLocal();setWorld(st.world);dots();renderPet();renderLists();renderParent();next();$("#impMsg").textContent="Progress loaded."}catch(x){$("#impMsg").textContent="That file didn't look like Word Quest progress."}e.target.value=""};
 window.__wq=1;
-}
+})();

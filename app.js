@@ -5,7 +5,7 @@ const LISTS={
  pri:{name:"Primer (52)",w:"all am are at ate be black brown but came did do eat four get good have he into like must new no now on our out please pretty ran ride saw say she so soon that there they this too under want was well went what white who will with yes"},
  g1:{name:"First grade (41)",w:"after again an any as ask by could every fly from give going had has her him his how just know let live may of old once open over put round some stop take thank them then think walk were when"}
 };
-const SAME=[["to","two","too","2"],["for","four","4","fore"],["one","won","1"],["see","sea","c"],["blue","blew"],["i","eye","aye","hi"],["here","hear"],["no","know"],["be","bee","b"],["red","read"],["you","u","ewe"],["ate","eight","8"],["there","their","they're"],["by","buy","bye"],["we","wee"],["new","knew"],["our","hour","are"],["are","r"],["so","sew","sow"],["would","wood"],["right","write"],["three","3"],["a","uh","ah","ay","eh","hey"],["why","y"],["oh","o"],["i","ai","high"],["in","inn"],["we","wii"],["you","yu","yo"]];
+const SAME=[["to","two","too","2"],["for","four","4","fore"],["one","won","1"],["see","sea","c"],["blue","blew"],["i","eye","aye","hi"],["here","hear"],["no","know"],["be","bee","b"],["red","read"],["you","u","ewe"],["ate","eight","8"],["there","their","they're"],["by","buy","bye"],["we","wee"],["new","knew"],["our","hour","are"],["are","r"],["so","sew","sow"],["would","wood"],["right","write"],["three","3"],["a","uh","ah","ay","eh","hey"],["why","y"],["oh","o"],["i","ai","high"],["in","inn","n","en"],["we","wii"],["you","yu","yo"]];
 const NAMES={unicorn:["Sparkle","Moonbeam","Clover","Twinkle","Pebble","Starla","Honeydew","Glimmer","Bluebell","Comet","Taffy","Willow"],hero:["Captain Zoom","Bolt Girl","Iron Owl","Night Kitty","Rocket Rex","Tidal Tess","Blaze","Captain Comet","Shadow Fox","Mega Mo","Pixel Pal","Thunder Jo"],critter:["Flambit","Splashtail","Leafkin","Zappy","Pebblet","Frostling","Bloomby","Gusto","Ember","Mossy","Sparkit","Puddlo"]};
 let st={words:{},world:"critter",lists:["pre"],custom:"",stickers:[],streak5:0,auto:true};
 let adv=null,cur="",last="",judged=false,sortBy="trouble";
@@ -90,23 +90,24 @@ function undo(ok){ // grown-up override after an automatic call
 const pickOne=a=>a[Math.floor(Math.random()*a.length)];
 
 /* ---------- speech ---------- */
-let netTries=0,heard="",timer=null,watchdog=null,listening=false,gotIt=false,deadline=0,errMsg=null;
+let startNote=null,netTries=0,heard="",timer=null,watchdog=null,listening=false,gotIt=false,deadline=0,errMsg=null;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recog=null;
 const DEBUG=/debug/.test(location.hash);
 function dbg(m){if(!DEBUG)return;const el=$("#dbg");el.hidden=false;el.textContent=(new Date().toLocaleTimeString()+"  "+m+"\n"+el.textContent).slice(0,5000)}
 function micUI(on){listening=on;const b=$("#say");b.classList.toggle("live",on);b.setAttribute("aria-pressed",on);b.querySelector("span").textContent=on?"Listening…":"Say it!"}
 function listen(tap){
   if(tap){micUsed=true;clearTimeout(autoT)}
-  if(!SR){$("#heard").textContent="This browser can't listen. Try Safari or Chrome. Grown-ups can tap ✓ or ✗.";return}
+  if(!SR){const m=/OS (\d+)[_.](\d+)/.exec(navigator.userAgent);$("#heard").textContent=m?"This device's Safari (iOS/iPadOS "+m[1]+"."+m[2]+") is too old to listen. It needs 14.5 or newer: Settings → General → Software Update. Meanwhile a grown-up can open Grown-ups and tap ✓ / ✗.":"This browser can't listen. Try Safari or Chrome. Grown-ups can open Grown-ups and tap ✓ / ✗.";return}
   if(listening&&recog){finish();return} // second tap = "I'm done talking"
   try{if(speechSynthesis.speaking)speechSynthesis.cancel()}catch(e){}
   heard="";gotIt=false;errMsg=null;netTries=0;deadline=Date.now()+7000;
   $("#heard").textContent="Starting the mic… (tap Allow if asked)";
   if(!start())$("#heard").textContent="Mic couldn't start. Tap again.";
+  clearTimeout(startNote);startNote=setTimeout(()=>{if(!listening&&recog&&!heard)$("#heard").textContent="Still waiting for the mic. If no Allow box appeared: Settings → Safari → Microphone should be Ask or Allow, and Settings → General → Keyboard → Enable Dictation should be on."},5000);
 }
 function start(){
   const r=recog=new SR();r.lang="en-US";r.interimResults=true;r.maxAlternatives=5;r.continuous=false;
-  r.onstart=()=>{if(r!==recog)return;dbg("start");micUI(true);$("#heard").textContent="Listening… read the word!"};
+  r.onstart=()=>{if(r!==recog)return;dbg("start");clearTimeout(startNote);micUI(true);$("#heard").textContent="Listening… read the word!"};
   r.onresult=e=>{
     if(r!==recog)return;
     let disp="",alts=[],fin=false;
@@ -146,7 +147,7 @@ function stopListening(){
   try{r.abort()}catch(e){}
 }
 function idle(){
-  micUI(false);clearTimeout(timer);clearTimeout(watchdog);
+  micUI(false);clearTimeout(timer);clearTimeout(watchdog);clearTimeout(startNote);
   if(gotIt)return;
   if(errMsg){$("#heard").textContent=errMsg;return}
   if(!heard.trim()){$("#heard").textContent="I didn't hear anything. Try again, a little louder!";return}

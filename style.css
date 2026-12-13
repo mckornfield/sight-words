@@ -35,7 +35,9 @@ header h1{margin:0;font-size:32px;line-height:1.05}
 .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 #fb{min-height:30px;margin-top:10px;font-size:20px;font-family:Fredoka,sans-serif}
 #heard{font-size:15px;opacity:.75;min-height:22px}
-.quiet button{background:none;box-shadow:none;font-size:15px;min-height:40px;padding:0 12px;opacity:.7;display:inline-flex;align-items:center;gap:6px}
+#hear{display:inline-flex;align-items:center;gap:10px;font-size:22px;min-height:64px;padding:0 26px;border-radius:34px;background:var(--card);color:var(--ink);box-shadow:0 4px 0 var(--sup),inset 0 0 0 3px var(--sup)}
+.quiet{align-items:center}
+.quiet #skip{background:none;box-shadow:none;font-size:15px;min-height:40px;padding:0 12px;opacity:.7;display:inline-flex;align-items:center;gap:6px}
 .judge{display:none;margin-top:12px;padding-top:10px;border-top:2px dashed var(--line);font-size:14px;opacity:.85}
 body.grown .judge,body.nospeech .judge{display:block}
 .judge button{min-width:64px;font-size:22px}

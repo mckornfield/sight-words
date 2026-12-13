@@ -17,6 +17,18 @@ A sight-word reading game for young readers. A big word appears, the child taps 
 - The page must be served over HTTPS for the mic to work. GitHub Pages does this.
 - **iPhone/iPad:** turn on Dictation (Settings → General → Keyboard → Enable Dictation), and allow the microphone when asked.
 
+## Recording your own voice for the words
+
+By default the game reads words in the computer's voice. To use your own voice instead:
+
+1. Install ffmpeg once: `brew install ffmpeg`.
+2. From the project folder run `python3 tools/record.py`. It opens a recorder page in your browser (allow the microphone).
+3. For each word: press **Space** to start, say the word, press **Space** to stop. You hear it played back. **Enter** keeps it and moves to the next word, **R** records it again. Words from your custom list can be added at the bottom of the page.
+4. Each clip is trimmed, evened out in volume and saved as a small mono mp3 (about 7 KB) in `audio/`, along with `audio/manifest.json`.
+5. Commit the `audio/` folder and push. The game plays your recording for any word that has one, and uses the computer voice for the rest. You can record a few words at a time and push whenever.
+
+The recorder only runs on your computer (`localhost`); it is not part of the published site.
+
 ## Development
 
 There is no build step: `index.html` (markup), `style.css` and `app.js` are served as they are. Open `index.html` or serve the folder (`python3 -m http.server`). If you add a file, add it to the copy line in `.github/workflows/pages.yml` too. Progress is saved in `localStorage` under `wordquest-v1`. Keep that key and its data shape backward-compatible.

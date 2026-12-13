@@ -1,10 +1,6 @@
 (function(){
 var $=s=>document.querySelector(s);
-var LISTS={
- pre:{name:"Pre-primer (40)",w:"a and away big blue can come down find for funny go help here I in is it jump little look make me my not one play red run said see the three to two up we where yellow you"},
- pri:{name:"Primer (52)",w:"all am are at ate be black brown but came did do eat four get good have he into like must new no now on our out please pretty ran ride saw say she so soon that there they this too under want was well went what white who will with yes"},
- g1:{name:"First grade (41)",w:"after again an any as ask by could every fly from give going had has her him his how just know let live may of old once open over put round some stop take thank them then think walk were when"}
-};
+var LISTS=WQ.LISTS;
 var SAME=[["to","two","too","2"],["for","four","4","fore"],["one","won","1"],["see","sea","c"],["blue","blew"],["i","eye","aye","hi"],["here","hear"],["no","know"],["be","bee","b"],["red","read","reed","wed","rad","ret","rid","bred"],["the","thee","thuh","tha","da","duh","de","dee","zuh"],["yellow","yello","yella","yelo","hello","jello","mellow","fellow"],["you","u","ewe"],["ate","eight","8"],["there","their","they're"],["by","buy","bye"],["we","wee"],["new","knew"],["our","hour","are"],["are","r"],["so","sew","sow"],["would","wood"],["right","write"],["three","3"],["a","uh","ah","ay","eh","hey"],["why","y"],["oh","o"],["i","ai","high"],["in","inn","n","en"],["we","wii"],["you","yu","yo"]];
 var NAMES={unicorn:["Sparkle","Moonbeam","Clover","Twinkle","Pebble","Starla","Honeydew","Glimmer","Bluebell","Comet","Taffy","Willow"],hero:["Captain Zoom","Bolt Girl","Iron Owl","Night Kitty","Rocket Rex","Tidal Tess","Blaze","Captain Comet","Shadow Fox","Mega Mo","Pixel Pal","Thunder Jo"],critter:["Flambit","Splashtail","Leafkin","Zappy","Pebblet","Frostling","Bloomby","Gusto","Ember","Mossy","Sparkit","Puddlo"]};
 var st={words:{},world:"critter",lists:["pre"],custom:"",stickers:[],streak5:0,auto:true};
@@ -170,14 +166,32 @@ function unlockAudio(){
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=="running")ac.resume()}catch(e){}
   if(unlocked)return;unlocked=true;
   try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}
+  try{voice.muted=true;voice.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";const p=voice.play();if(p&&p.catch)p.catch(()=>{});voice.onended=null;setTimeout(()=>{voice.pause();voice.muted=false},120)}catch(e){}
 }
 document.addEventListener("pointerdown",unlockAudio,{capture:true});
 
 /* ---------- voice ---------- */
+// Recorded voice: audio/<word>.mp3 files listed in audio/manifest.json (made with tools/record.py). Missing words use the computer voice.
+var recorded={v:0,files:[]},voice=new Audio();
+fetch("audio/manifest.json").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.files)recorded=j}).catch(()=>{});
 function say(retry){
   stopListening(); // or the recognizer hears the app read the word and counts it
+  const w=cur,an=WQ.audioName(w);
+  if(recorded.files.indexOf(an)>=0){
+    try{speechSynthesis.cancel()}catch(e){}
+    let fell=false; // load error and play() rejection can both fire: fall back once only
+    const fallback=(why,forget)=>{if(fell)return;fell=true;dbg(why);if(forget)recorded.files=recorded.files.filter(f=>f!==an);if(cur===w)speakAloud(w,retry)};
+    voice.onerror=()=>fallback("recording failed, using computer voice",true);
+    voice.src="audio/"+an+".mp3?v="+recorded.v;
+    const p=voice.play();dbg("play recording: "+an);
+    if(p&&p.catch)p.catch(e=>fallback("recording blocked: "+e.name,e.name!=="NotAllowedError"));
+    return;
+  }
+  speakAloud(w,retry);
+}
+function speakAloud(w,retry){
   try{
-    const ss=speechSynthesis,w=cur;
+    const ss=speechSynthesis;
     if(ss.speaking||ss.pending)ss.cancel(); // iOS can drop speak() right after an unneeded cancel()
     if(ss.paused)ss.resume();
     const u=new SpeechSynthesisUtterance(w);u.lang="en-US";u.rate=.8;u.volume=1;
@@ -187,7 +201,7 @@ function say(retry){
     u.onerror=e=>dbg("speak: error "+e.error);
     ss.speak(u);dbg("speak: “"+w+"”");
     // iOS sometimes swallows speech just after the mic turns off: try once more.
-    if(!retry)setTimeout(()=>{if(!started&&!listening&&cur===w){dbg("speak: didn't start, retrying");ss.cancel();say(true)}},1500);
+    if(!retry)setTimeout(()=>{if(!started&&!listening&&cur===w){dbg("speak: didn't start, retrying");ss.cancel();speakAloud(w,true)}},1500);
   }catch(e){dbg("speak failed: "+e.message)}
 }
 

@@ -200,8 +200,16 @@ function pick(){
   for(let i=0;i<p.length;i++){t-=Math.max(wt[i],.2);if(t<=0)return p[i]}
   return p[0];
 }
+// Missed words come back after a few other words (this session only; long-term weighting is in pick()).
+let redo=[];
+function dueRedo(){
+  redo.forEach(r=>r.n--);
+  const ok=pool(),r=redo.find(r=>r.n<=0&&ok.includes(r.w)&&r.w!==cur);
+  if(r)redo=redo.filter(x=>x!==r);
+  return r&&r.w;
+}
 function next(){
-  clearTimeout(adv);stopListening();last=cur;cur=pick();judged=false;
+  clearTimeout(adv);stopListening();last=cur;cur=dueRedo()||pick();judged=false;
   const el=$("#word");el.textContent=cur;el.classList.remove("pop","shake");
   $("#fb").textContent="";$("#heard").textContent="";
   $("#jlab").textContent="Grown-up: did she read it?";
@@ -223,8 +231,8 @@ function matches(text,w){
 }
 function score(ok){
   if(judged)return;judged=true;
-  const r=rec(cur);r.last=Date.now();
-  if(ok){r.right++;r.streak++;st.streak5++}else{r.wrong++;r.streak=0}
+  const r=rec(cur);r.last=Date.now();redo=redo.filter(x=>x.w!==cur);
+  if(ok){r.right++;r.streak++;st.streak5++}else{r.wrong++;r.streak=0;redo.push({w:cur,n:3})}
   saveWord(cur);
   const el=$("#word");
   if(ok){
@@ -238,6 +246,7 @@ function score(ok){
     $("#fb").style.color="var(--no)";ding(false);
     $("#jlab").textContent="Counted as a miss. Tap ✓ if she really got it.";
     if(st.auto)setTimeout(()=>{if(!listening)say()},900); // give iOS time to release the mic
+    adv=setTimeout(next,st.auto?3800:2600); // move on; ✓ cancels this if she really got it
   }
   saveMeta();renderParent();
 }
@@ -338,7 +347,7 @@ function say(retry){
     const u=new SpeechSynthesisUtterance(w);u.lang="en-US";u.rate=.8;u.volume=1;
     let started=false;
     u.onstart=()=>{started=true;dbg("speak: start")};
-    u.onend=()=>{dbg("speak: end");if(judged&&cur===w)autoListen(400)}; // hands-free: let her try again after hearing it
+    u.onend=()=>dbg("speak: end");
     u.onerror=e=>dbg("speak: error "+e.error);
     ss.speak(u);dbg("speak: “"+w+"”");
     // iOS sometimes swallows speech just after the mic turns off: try once more.

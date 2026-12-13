@@ -70,6 +70,7 @@ header h1{margin:0;font-size:32px;line-height:1.05}
       <div id="word" aria-live="polite">look</div>
       <div id="fb" aria-live="polite"></div>
       <div id="heard"></div>
+      <pre id="dbg" hidden style="text-align:start;font-size:12px;max-height:160px;overflow:auto;white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:6px"></pre>
       <div class="row">
         <button id="say"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0h-2a5 5 0 0 1-10 0zM11 18h2v4h-2z"/></svg><span>Say it!</span></button>
         <button id="hear"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg> Hear it</button>
@@ -166,7 +167,7 @@ const LISTS={
  pri:{name:"Primer (52)",w:"all am are at ate be black brown but came did do eat four get good have he into like must new no now on our out please pretty ran ride saw say she so soon that there they this too under want was well went what white who will with yes"},
  g1:{name:"First grade (41)",w:"after again an any as ask by could every fly from give going had has her him his how just know let live may of old once open over put round some stop take thank them then think walk were when"}
 };
-const SAME=[["to","two","too","2"],["for","four","4","fore"],["one","won","1"],["see","sea","c"],["blue","blew"],["i","eye","aye","hi"],["here","hear"],["no","know"],["be","bee","b"],["red","read"],["you","u","ewe"],["ate","eight","8"],["there","their","they're"],["by","buy","bye"],["we","wee"],["new","knew"],["our","hour","are"],["are","r"],["so","sew","sow"],["would","wood"],["right","write"],["three","3"],["a","uh","ah"],["why","y"],["oh","o"]];
+const SAME=[["to","two","too","2"],["for","four","4","fore"],["one","won","1"],["see","sea","c"],["blue","blew"],["i","eye","aye","hi"],["here","hear"],["no","know"],["be","bee","b"],["red","read"],["you","u","ewe"],["ate","eight","8"],["there","their","they're"],["by","buy","bye"],["we","wee"],["new","knew"],["our","hour","are"],["are","r"],["so","sew","sow"],["would","wood"],["right","write"],["three","3"],["a","uh","ah","ay","eh","hey"],["why","y"],["oh","o"],["i","ai","high"],["in","inn"],["we","wii"],["you","yu","yo"]];
 const NAMES={unicorn:["Sparkle","Moonbeam","Clover","Twinkle","Pebble","Starla","Honeydew","Glimmer","Bluebell","Comet","Taffy","Willow"],hero:["Captain Zoom","Bolt Girl","Iron Owl","Night Kitty","Rocket Rex","Tidal Tess","Blaze","Captain Comet","Shadow Fox","Mega Mo","Pixel Pal","Thunder Jo"],critter:["Flambit","Splashtail","Leafkin","Zappy","Pebblet","Frostling","Bloomby","Gusto","Ember","Mossy","Sparkit","Puddlo"]};
 let st={words:{},world:"unicorn",lists:["pre"],custom:"",stickers:[],streak5:0,auto:true};
 let adv=null,cur="",last="",judged=false,sortBy="trouble";
@@ -194,7 +195,7 @@ function pick(){
   return p[0];
 }
 function next(){
-  clearTimeout(adv);last=cur;cur=pick();judged=false;
+  clearTimeout(adv);stopListening();last=cur;cur=pick();judged=false;
   const el=$("#word");el.textContent=cur;el.classList.remove("pop","shake");
   $("#fb").textContent="";$("#heard").textContent="";
   $("#jlab").textContent="Grown-up: did she read it?";
@@ -204,7 +205,7 @@ function next(){
 const norm=s=>s.toLowerCase().replace(/[^a-z0-9' ]/g," ").split(/\s+/).filter(Boolean);
 function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]==b[j-1]?0:1));p=t}}return d[b.length]}
 function matches(text,w){
-  const t=w.toLowerCase(),g=SAME.find(x=>x.includes(t))||[t];
+  const t=w.toLowerCase(),g=[t,...SAME.filter(x=>x.includes(t)).flat()];
   return norm(text).some(h=>g.includes(h)||(t.length>=5&&lev(h,t)<=1));
 }
 function score(ok){
@@ -223,7 +224,7 @@ function score(ok){
     el.classList.add("shake");$("#fb").textContent="Nice try! This word is “"+cur+"”.";
     $("#fb").style.color="var(--no)";ding(false);
     $("#jlab").textContent="Counted as a miss. Tap ✓ if she really got it.";
-    if(st.auto)setTimeout(say,500);
+    if(st.auto)setTimeout(()=>{if(!listening)say()},500);
   }
   saveMeta();renderParent();
 }
@@ -235,40 +236,85 @@ function undo(ok){ // grown-up override after an automatic call
 const pickOne=a=>a[Math.floor(Math.random()*a.length)];
 
 /* ---------- speech ---------- */
-let heard="",timer=null,listening=false,gotIt=false,micReady=null;
+let heard="",timer=null,watchdog=null,listening=false,gotIt=false,deadline=0,errMsg=null;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recog=null;
+const DEBUG=/debug/.test(location.hash);
+function dbg(m){if(!DEBUG)return;const el=$("#dbg");el.hidden=false;el.textContent=(new Date().toLocaleTimeString()+"  "+m+"\n"+el.textContent).slice(0,5000)}
 function listen(){
   if(!SR){$("#heard").textContent="This browser can't listen. Try Safari or Chrome. Grown-ups can tap ✓ or ✗.";return}
-  if(listening&&recog){recog.stop();return}
-  try{speechSynthesis.cancel()}catch(e){}
-  heard="";gotIt=false;$("#heard").textContent="Starting the mic… (tap Allow if asked)";
-  recog=new SR();recog.lang="en-US";recog.interimResults=true;recog.maxAlternatives=5;recog.continuous=false;
-  recog.onstart=()=>{listening=true;$("#say").classList.add("live");$("#heard").textContent="Listening… read the word!"};
-  recog.onresult=e=>{
-    let disp="",alts=[];
-    for(const r of e.results){disp+=r[0].transcript+" ";for(let k=0;k<r.length;k++)alts.push(r[k].transcript)}
-    heard=disp.trim();if(heard)$("#heard").textContent="I heard: “"+heard+"”";
-    if(!gotIt&&alts.some(a=>matches(a,cur))){gotIt=true;clearTimeout(timer);try{recog.stop()}catch(x){};if(!judged)score(true)}
-  };
-  recog.onerror=e=>{
-    const m={"not-allowed":"Mic permission is off. Allow the microphone for this site in your browser settings, or tap ✓ / ✗.","service-not-allowed":"Speech recognition is off. On iPhone/iPad, turn on Dictation in Settings → General → Keyboard.","no-speech":"","audio-capture":"No microphone found.","network":"Speech service couldn't be reached. Check the internet connection."}[e.error];
-    if(m!==undefined)errMsg=m;else errMsg="Mic error: "+e.error;
-  };
-  recog.onend=onIdle;errMsg=null;
-  try{recog.start()}catch(e){$("#heard").textContent="Mic couldn't start. Tap again.";return}
-  clearTimeout(timer);timer=setTimeout(()=>{try{recog.stop()}catch(e){}},6000);
+  if(listening&&recog){finish();return} // second tap = "I'm done talking"
+  try{if(speechSynthesis.speaking)speechSynthesis.cancel()}catch(e){}
+  heard="";gotIt=false;errMsg=null;deadline=Date.now()+7000;
+  $("#heard").textContent="Starting the mic… (tap Allow if asked)";
+  if(!start())$("#heard").textContent="Mic couldn't start. Tap again.";
 }
-let errMsg=null;
-function onIdle(){
-  listening=false;$("#say").classList.remove("live");clearTimeout(timer);
-  if(gotIt||judged)return;
-  if(errMsg){$("#heard").textContent=errMsg;if(errMsg)return}
+function start(){
+  const r=recog=new SR();r.lang="en-US";r.interimResults=true;r.maxAlternatives=5;r.continuous=false;
+  r.onstart=()=>{if(r!==recog)return;dbg("start");listening=true;$("#say").classList.add("live");$("#heard").textContent="Listening… read the word!"};
+  r.onresult=e=>{
+    if(r!==recog)return;
+    let disp="",alts=[],fin=false;
+    for(const x of e.results){disp+=x[0].transcript+" ";fin=fin||x.isFinal;for(let k=0;k<x.length;k++)alts.push(x[k].transcript)}
+    dbg((fin?"final: ":"interim: ")+alts.join(" | "));
+    heard=disp.trim();if(heard)$("#heard").textContent="I heard: “"+heard+"”";
+    if(!gotIt&&alts.some(a=>matches(a,cur))){gotIt=true;stopListening();hit()}
+  };
+  r.onerror=e=>{
+    if(r!==recog)return;dbg("error: "+e.error);
+    const m={"not-allowed":"Mic permission is off. Allow the microphone for this site in your browser settings, or tap ✓ / ✗.","service-not-allowed":"Speech recognition is off. On iPhone/iPad, turn on Dictation in Settings → General → Keyboard.","no-speech":"","aborted":"","audio-capture":"No microphone found.","network":"Speech service couldn't be reached. Check the internet connection."}[e.error];
+    if(m)errMsg=m;else if(m===undefined)errMsg="Mic error: "+e.error;
+  };
+  r.onend=()=>{if(r!==recog)return;dbg("end");ended()};
+  try{r.start()}catch(e){dbg("start failed: "+e.message);recog=null;return false}
+  clearTimeout(timer);timer=setTimeout(finish,Math.max(500,deadline-Date.now()));
+  return true;
+}
+// Stop listening and judge what was heard. Some browsers (iOS) occasionally never fire "end", so force it.
+function finish(){
+  if(!recog)return;const r=recog;deadline=0;clearTimeout(timer);
+  try{r.stop()}catch(e){}
+  clearTimeout(watchdog);watchdog=setTimeout(()=>{if(r===recog){dbg("no end event, forcing");recog=null;try{r.abort()}catch(e){};idle()}},1500);
+}
+// The recognizer ended by itself. Safari and Chrome stop after a short pause, often before a
+// young reader has started, so keep listening until the deadline if nothing was heard yet.
+function ended(){
+  clearTimeout(watchdog);
+  if(!heard.trim()&&!errMsg&&Date.now()<deadline-800){dbg("restart");if(start())return}
+  recog=null;idle();
+}
+// Drop the current recognizer without judging (new word, or the app is about to talk).
+function stopListening(){
+  if(!recog)return;const r=recog;recog=null;deadline=0;
+  clearTimeout(timer);clearTimeout(watchdog);listening=false;$("#say").classList.remove("live");
+  try{r.abort()}catch(e){}
+}
+function idle(){
+  listening=false;$("#say").classList.remove("live");clearTimeout(timer);clearTimeout(watchdog);
+  if(gotIt)return;
+  if(errMsg){$("#heard").textContent=errMsg;return}
   if(!heard.trim()){$("#heard").textContent="I didn't hear anything. Try again, a little louder!";return}
+  if(judged){$("#fb").textContent="So close! Tap Hear it, then try again.";return}
   score(false);
 }
+function hit(){
+  if(!judged){score(true);return}
+  // Got it on a retry after a miss: cheer, but leave the scores as they were.
+  const el=$("#word");el.classList.remove("shake");el.classList.add("pop");
+  $("#fb").textContent="Yes! That's it!";$("#fb").style.color="var(--ok)";ding(true);burst(20);
+  clearTimeout(adv);adv=setTimeout(next,1600);
+}
+// iOS only lets sound and speech start from a tap, so warm both up on the first touch.
+let unlocked=false;
+function unlockAudio(){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=="running")ac.resume()}catch(e){}
+  if(unlocked)return;unlocked=true;
+  try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}
+}
+document.addEventListener("pointerdown",unlockAudio,{capture:true});
 
 /* ---------- voice ---------- */
 async function say(){
+  stopListening(); // or the recognizer hears the app read the word and counts it
   try{const u=new SpeechSynthesisUtterance(cur);u.rate=.8;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
 }
 

@@ -319,4 +319,5 @@ $("#micNote").textContent=SR?"Mic is on: she taps Say it! and reads. While the G
 if(!SR){$("#say").style.opacity=".55";document.body.classList.add("nospeech")}
 $("#exp").onclick=()=>{const b=new Blob([JSON.stringify(st,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="word-quest-progress-"+new Date().toLocaleDateString("en-CA")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $("#imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.words)throw 0;st=Object.assign(st,d);saveLocal();setWorld(st.world);dots();renderPet();renderLists();renderParent();next();$("#impMsg").textContent="Progress loaded."}catch(x){$("#impMsg").textContent="That file didn't look like Word Quest progress."}e.target.value=""};
+window.__wq=1;
 }

@@ -91,6 +91,14 @@
 <div id="prize" role="dialog" aria-modal="true" aria-labelledby="pname"><div class="box"><p style="margin:0;font-size:18px">You found a new friend!</p><div id="pimg"></div><h2 id="pname"></h2><div class="row"><button id="ppet" style="background:var(--main);color:#fff">Make it my pet!</button><button id="pok">Keep going</button></div></div></div>
 <canvas id="fx"></canvas>
 
+<script>
+/* Plain old JavaScript on purpose: shows a red box if the game script fails on an older browser. */
+(function(){
+  function show(t){var b=document.getElementById("err");if(!b){b=document.createElement("pre");b.id="err";b.style.cssText="margin:0;padding:10px;background:#fee;color:#900;font:13px/1.4 monospace;white-space:pre-wrap";document.body.insertBefore(b,document.body.firstChild)}b.textContent+=t+"\n"}
+  window.addEventListener("error",function(e){show("Error: "+(e.message||"?")+" ("+String(e.filename||"").split("/").pop()+":"+e.lineno+")")},true);
+  window.addEventListener("load",function(){if(!window.__wq)show("The game script did not start on this browser.\n"+navigator.userAgent)});
+})();
+</script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -236,7 +236,7 @@ function undo(ok){ // grown-up override after an automatic call
 const pickOne=a=>a[Math.floor(Math.random()*a.length)];
 
 /* ---------- speech ---------- */
-let heard="",timer=null,watchdog=null,listening=false,gotIt=false,deadline=0,errMsg=null;
+let netTries=0,heard="",timer=null,watchdog=null,listening=false,gotIt=false,deadline=0,errMsg=null;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recog=null;
 const DEBUG=/debug/.test(location.hash);
 function dbg(m){if(!DEBUG)return;const el=$("#dbg");el.hidden=false;el.textContent=(new Date().toLocaleTimeString()+"  "+m+"\n"+el.textContent).slice(0,5000)}
@@ -244,7 +244,7 @@ function listen(){
   if(!SR){$("#heard").textContent="This browser can't listen. Try Safari or Chrome. Grown-ups can tap ✓ or ✗.";return}
   if(listening&&recog){finish();return} // second tap = "I'm done talking"
   try{if(speechSynthesis.speaking)speechSynthesis.cancel()}catch(e){}
-  heard="";gotIt=false;errMsg=null;deadline=Date.now()+7000;
+  heard="";gotIt=false;errMsg=null;netTries=0;deadline=Date.now()+7000;
   $("#heard").textContent="Starting the mic… (tap Allow if asked)";
   if(!start())$("#heard").textContent="Mic couldn't start. Tap again.";
 }
@@ -261,7 +261,8 @@ function start(){
   };
   r.onerror=e=>{
     if(r!==recog)return;dbg("error: "+e.error);
-    const m={"not-allowed":"Mic permission is off. Allow the microphone for this site in your browser settings, or tap ✓ / ✗.","service-not-allowed":"Speech recognition is off. On iPhone/iPad, turn on Dictation in Settings → General → Keyboard.","no-speech":"","aborted":"","audio-capture":"No microphone found.","network":"Speech service couldn't be reached. Check the internet connection."}[e.error];
+    const m={"not-allowed":"Mic permission is off. Allow the microphone for this site in your browser settings, or tap ✓ / ✗.","service-not-allowed":"Speech recognition is off. On iPhone/iPad, turn on Dictation in Settings → General → Keyboard.","no-speech":"","aborted":"","audio-capture":"No microphone found.","network":"The speech service couldn't be reached. Check the internet, turn off any VPN or content blocker for this site, and make sure Siri & Dictation are on. Grown-ups can tap ✓ / ✗."}[e.error];
+    if(e.error==="network"&&netTries++<1){dbg("network: retrying once");return} // often a one-off blip
     if(m)errMsg=m;else if(m===undefined)errMsg="Mic error: "+e.error;
   };
   r.onend=()=>{if(r!==recog)return;dbg("end");ended()};
@@ -422,6 +423,7 @@ $("#tbl thead").onclick=e=>{const s=e.target.dataset.s;if(s){sortBy=sortBy===s?"
 document.addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA"||e.target.tagName==="INPUT")return;if(e.key==="ArrowRight")next();if(e.key==="y")$("#yes").click();if(e.key==="n")$("#nope").click()});
 
 /* ---------- boot ---------- */
+dbg("browser: "+navigator.userAgent+" | online="+navigator.onLine+" | homescreen="+!!navigator.standalone);
 setWorld(st.world);dots();next();
 $("#micNote").textContent=SR?"Mic is on: she taps Say it! and reads. You can always overrule with ✓ / ✗. On iPhone/iPad, Dictation must be on (Settings → General → Keyboard).":"This browser can't do speech checking (try Safari or Chrome). The ✓ / ✗ buttons work everywhere.";
 if(!SR)$("#say").style.opacity=".55";
